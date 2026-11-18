@@ -357,8 +357,8 @@ endif()
 # W2 (ROADMAP.md §7.2): the Windows layer.
 #
 # The suites below run on every platform on purpose. Each of them tests a
-# *decision* - which VK codes make a gesture, who owns a Run value, when a
-# balloon counts as delivered, what advice a mute machine gets - and a decision
+# *decision* - which VK codes make a gesture, what a Run value has to hold, when
+# a balloon counts as delivered, what advice a mute machine gets - and a decision
 # that can only be executed on one OS is only ever tested on that one OS. Only
 # the last two rows ask the machine anything, and those are Windows rows.
 # ---------------------------------------------------------------------------

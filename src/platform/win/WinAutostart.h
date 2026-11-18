@@ -19,22 +19,26 @@ namespace lt {
  * Login autostart on Windows: a value in
  * `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
  *
- * It is the twin of the XDG entry, including the interesting half - agreeing
- * with an entry the app does not own:
- *  - a machine-wide (HKLM) Run value means the app comes back at login
- *    whatever the HKCU value says. `isEnabled()` reports the truth about
- *    "does it start", and the menu tick cannot silently lie about it, which is
- *    exactly the XdgAutostart lesson (the tick used to read "off" while the
- *    packaged /etc/xdg entry kept starting the app).
- *  - a value under our own name that is not our executable belongs to somebody
- *    else. Disabling then refuses to delete it: our off-switch is not a licence
- *    to remove a third party's login item.
+ * The switch writes exactly one thing: the value under the product's name in
+ * the user's own Run key. Whoever put a value there - an older install, a copy
+ * of the app in another folder, a program that registered itself under our
+ * name - it is the value Windows reads for this product, so it is ours to
+ * overwrite and ours to remove. `traduku --autostart=off` ends with the app
+ * not starting, not with a refusal to edit the entry this product is
+ * responsible for.
+ *
+ * What the class reports, and only reports: a machine-wide (HKLM) Run value
+ * starts the app whatever the HKCU value says. `isEnabled()` answers "does it
+ * start at login", so the menu tick cannot silently lie about it - exactly the
+ * XdgAutostart lesson (the tick used to read "off" while the packaged
+ * /etc/xdg entry kept starting the app). The write side is HKCU only, so an
+ * HKLM entry survives the off-switch and is named in the diagnostics as the
+ * reason the app still comes back.
  *
  * The store is injected for the assertions that matter and cannot be made
  * against a real registry from a test: "reading the state did not open the key
- * for writing" (QSettings creates a key it merely reads) and "the foreign
- * value is still there afterwards". tests/integration/tst_winautostart_registry
- * covers the real QSettings path on Windows.
+ * for writing" (QSettings creates a key it merely reads). The real-registry
+ * path is covered by tests/integration/tst_winautostart_registry on Windows.
  */
 
 /// Where one Run value lives.
@@ -82,33 +86,35 @@ class WinAutostart : public IAutostart
 {
 public:
     WinAutostart(const QString &exePath, const RunKey &userKey,
-                 const QList<RunKey> &foreignKeys = {},
+                 const QList<RunKey> &machineKeys = {},
                  RunKeyStoreFactory factory = {});
 
     bool isEnabled() const override;
     bool setEnabled(bool on) override;
     QString backendName() const override;
 
-    /// "on (HKCU Run)", "off (no Run entry)", "on - machine-wide entry ...",
-    /// "on, but the entry is not this executable ...". Printed by
-    /// --backend-info and by `traduku --autostart=status`.
+    /// "on (HKCU Run=<value>)", "off (no Run entry)", and, alongside either,
+    /// "on - machine-wide entry in ..." when an HKLM value starts the app too.
+    /// Printed by --backend-info and by `traduku --autostart=status`.
     QString diagnostic() const override;
     /// Why the last setEnabled() said no; empty when it did what was asked.
+    /// The reasons left are the registry's own: a hive the user cannot write.
     QString errorText() const { return m_error; }
 
-    /// The command line this app would put in the value, quoted because
+    /// The command line this app puts in the value, quoted because
     /// "C:\Program Files\..." without quotes is two arguments to the Run
     /// parser and never launches.
     QString expectedCommand() const;
 
 private:
-    enum class Ownership { Absent, Ours, Foreign };
-
-    Ownership classify(const RunKey &key) const;
+    /// Is there a value at all - "what does it say" is a separate question, and
+    /// an empty Run value is a real state, not an absent one.
+    bool entryPresent(const RunKey &key) const;
+    QString entryValue(const RunKey &key) const;
 
     QString m_exePath;
     RunKey m_userKey;
-    QList<RunKey> m_foreignKeys;
+    QList<RunKey> m_machineKeys;
     RunKeyStoreFactory m_factory;
     mutable QString m_error;
 };

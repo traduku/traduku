@@ -12,7 +12,7 @@ set(LT_WIN_PORTABLE
     WinGesturePolicy.cpp     # VK codes in, gesture out - no OS in sight
     WinHotkeyBackend.cpp     # queueing, start/stop, counters
     WinNotifier.cpp          # delivered/dropped counters
-    WinAutostart.cpp         # Run-value ownership rules
+    WinAutostart.cpp         # Run-value read/write, quoted
     WinRegistryStore.cpp     # the read-only discipline
     WinSessionInfo.cpp       # the sentence --backend-info prints
     WinSound.cpp             # the .wav candidates and the advice words

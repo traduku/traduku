@@ -38,9 +38,10 @@ std::unique_ptr<IClipboard> createDefaultClipboard(QClipboard *qtClipboard)
 
 std::unique_ptr<IAutostart> createDefaultAutostart(const QString &exePath)
 {
-    // The machine-wide key is passed as a foreign location: it starts the app
-    // too, and an off-switch that cannot see it reports "off" while the app
-    // keeps coming back (the XdgAutostart lesson, in a different hive).
+    // The machine-wide key is passed for reporting, not for writing: it starts
+    // the app too, and a state reader that cannot see it reports "off" while the
+    // app keeps coming back (the XdgAutostart lesson, in a different hive). The
+    // write side stays in HKCU, which is the only hive a user may edit.
     return std::make_unique<WinAutostart>(exePath, autostartRunKey(),
                                          QList<RunKey>{machineRunKey()},
                                          registryStoreFactory());

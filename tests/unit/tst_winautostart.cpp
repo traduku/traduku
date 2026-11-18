@@ -2,16 +2,18 @@
 //
 // The class is written against a store interface for one reason - the
 // assertions that matter cannot be made against the real registry from a test
-// without logging the user out: "reading the state did not write it" and "a
-// value somebody else owns is not ours to delete". tst_xdgautostart caught the
-// first disease on Linux by accident (reading wrote the file on every start),
-// so here it is an assertion, not a hope. The real-registry path is covered
-// separately by tst_winautostart_registry, on Windows only.
+// without logging the user out: "reading the state did not write it" and "the
+// switch reaches the value Windows reads for this product, whoever wrote it".
+// tst_xdgautostart caught the first disease on Linux by accident (reading wrote
+// the file on every start), so here it is an assertion, not a hope. The
+// real-registry path is covered separately by tst_winautostart_registry, on
+// Windows only.
 
 #include <QtTest>
 
 #include "platform/win/WinAutostart.h"
 
+#include <QDir>
 #include <QHash>
 #include <QQueue>
 
@@ -100,6 +102,19 @@ public:
         }
         return false;
     }
+    /// The same question about ONE key. "The machine-wide key is only reported"
+    /// is a claim about the handle the class opened, not about the table: a
+    /// suite that reads only the table stays green while the code writes there.
+    bool writableOpenTo(const QString &keyPath) const
+    {
+        for (const QString &o : opened) {
+            if (o.startsWith(keyPath + QLatin1Char(':'))
+                && o.endsWith(QLatin1String(":rw"))) {
+                return true;
+            }
+        }
+        return false;
+    }
     bool anyOpen() const { return !opened.isEmpty(); }
 };
 
@@ -161,29 +176,68 @@ private slots:
         QVERIFY(f.anyOpen());      // not green because nothing was asked
     }
 
-    void aForeignValueIsNotOursToDelete()
+    void aValueSomebodyElseWroteUnderOurNameIsOursToChange()
     {
+        // The value under the product's name IS the value Windows reads for this
+        // product, whoever put it there: an older install, a copy of the app in
+        // another folder, a program that registered itself under our name. The
+        // switch reaches it - refusing was "--autostart off" answering a user's
+        // own machine with "not mine" and leaving the app starting anyway.
         FakeFactory f;
         f.table(autostartRunKey()).insert(QStringLiteral("traduku"),
                                           QStringLiteral("C:\\other\\thing.exe"));
         WinAutostart a(QString::fromUtf8(kExe), autostartRunKey(), {}, f.factory());
-        // It DOES start at login - pretending otherwise would let the app
-        // report "autostart off" while it keeps coming back.
+        // It DOES start at login, and the reporting half of the old rule stays:
+        // the diagnostic names the value that is really in the key, not the one
+        // this executable would have written.
         QVERIFY(a.isEnabled());
-        QVERIFY2(a.diagnostic().contains(QStringLiteral("not this executable")),
+        QVERIFY2(a.diagnostic().contains(QStringLiteral("C:\\other\\thing.exe")),
                  qPrintable(a.diagnostic()));
-        QVERIFY(!a.setEnabled(false));
+
+        QVERIFY2(a.setEnabled(false), qPrintable(a.errorText()));
+        QVERIFY(!a.isEnabled());
+        QVERIFY(a.diagnostic().startsWith(QStringLiteral("off")));
+        QCOMPARE(f.table(autostartRunKey()).size(), 0);
+    }
+
+    void enablingReplacesAValueLeftByAnotherCopyOfTheApp()
+    {
+        // Two Traduku folders on one machine: a reinstalled product, a portable
+        // copy beside an installed one. "on" promises that THIS executable
+        // starts, so the path in the value is overwritten, not respected.
+        FakeFactory f;
+        f.table(autostartRunKey()).insert(QStringLiteral("traduku"),
+                                          QStringLiteral("\"C:\\old\\traduku.exe\""));
+        WinAutostart a(QString::fromUtf8(kExe), autostartRunKey(), {}, f.factory());
+        QVERIFY2(a.setEnabled(true), qPrintable(a.errorText()));
+        QCOMPARE(f.table(autostartRunKey()).value(QStringLiteral("traduku")),
+                 a.expectedCommand());
         QVERIFY(a.isEnabled());
-        QVERIFY2(a.errorText().contains(QStringLiteral("will not delete")),
-                 qPrintable(a.errorText()));
-        QCOMPARE(f.table(autostartRunKey()).size(), 1);   // untouched
+        QVERIFY2(a.diagnostic().contains(QDir::toNativeSeparators(
+                     QString::fromUtf8(kExe))),
+                 qPrintable(a.diagnostic()));
+    }
+
+    void anEmptyRunValueIsOnAndNotAbsent()
+    {
+        // "Is it there" and "what does it say" are two questions: an empty value
+        // is still a value, Windows reads it, and calling it absent reports "off"
+        // about an entry that exists.
+        FakeFactory f;
+        f.table(autostartRunKey()).insert(QStringLiteral("traduku"), QString());
+        WinAutostart a(QString::fromUtf8(kExe), autostartRunKey(), {}, f.factory());
+        QVERIFY(a.isEnabled());
+        QVERIFY2(a.setEnabled(false), qPrintable(a.errorText()));
+        QVERIFY(!a.isEnabled());
     }
 
     void aMachineWideEntryIsReportedAndNotTouched()
     {
         // Parity with XdgAutostart's /etc/xdg/autostart lesson: an entry the
         // app does not own still starts the app, and a menu that ticks itself
-        // off while the app keeps autostarting is the bug that lesson was.
+        // off while the app keeps autostarting is the bug that lesson was. The
+        // reporting is what that lesson asked for; a refusal to move the
+        // user's own switch was never part of it.
         FakeFactory f;
         const RunKey machine = machineRunKey();
         f.table(machine).insert(QStringLiteral("traduku"),
@@ -192,9 +246,17 @@ private slots:
         QVERIFY(a.isEnabled());
         QVERIFY2(a.diagnostic().contains(QStringLiteral("machine-wide")),
                  qPrintable(a.diagnostic()));
-        QVERIFY(!a.setEnabled(false));
-        QVERIFY(a.isEnabled());                    // still starts: and it says so
-        QVERIFY2(a.diagnostic().contains(QStringLiteral("administrator")),
+        // The user's own half is switchable, and switching it off leaves the
+        // machine entry alone - in the hive, and in the handle the class asked
+        // for it with.
+        QVERIFY2(a.setEnabled(true), qPrintable(a.errorText()));
+        QVERIFY2(a.setEnabled(false), qPrintable(a.errorText()));
+        QCOMPARE(f.table(machine).size(), 1);
+        QVERIFY2(!f.writableOpenTo(machine.keyPath),
+                 qPrintable(QStringLiteral("the machine-wide key was opened for writing: ")
+                            + f.opened.join(QStringLiteral(", "))));
+        QVERIFY(a.isEnabled());   // still starts, from the entry we cannot write
+        QVERIFY2(a.diagnostic().contains(QStringLiteral("machine-wide")),
                  qPrintable(a.diagnostic()));
     }
 
