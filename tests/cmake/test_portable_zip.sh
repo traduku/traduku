@@ -73,6 +73,7 @@ fi
 old="$work/old.zip"
 bsdtar="/c/Windows/System32/tar.exe"
 [ -x "$bsdtar" ] || bsdtar="$(command -v tar.exe || true)"
+[ -n "$bsdtar" ] && [ -x "$bsdtar" ] || bsdtar="$(command -v bsdtar || true)"
 if [ -n "${bsdtar:-}" ] && [ -x "${bsdtar:-}" ]; then
     (cd "$stage" && rm -f "$old" && "$bsdtar" -a -cf "$old" -C "$stage" .) >/dev/null 2>&1 \
         || (cd "$stage" && rm -f "$old" && "$bsdtar" -a -cf "$old" .) >/dev/null 2>&1

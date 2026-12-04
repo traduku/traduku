@@ -235,8 +235,8 @@ int main(int argc, char **argv)
 #endif
     ShortcutMonitor *monitor = nullptr;
     if (!hotkey) {
-        auto *shortcut = new KdeGlobalShortcut(app);
-        monitor = new ShortcutMonitor(shortcut, &settings, app);
+        auto *shortcut = new KdeGlobalShortcut(app.get());
+        monitor = new ShortcutMonitor(shortcut, &settings, app.get());
         monitor->start();
         tray->setToolTipSub(QStringLiteral("Global shortcut: %1 (press twice)")
                                .arg(settings.globalShortcut()));
@@ -262,21 +262,21 @@ int main(int argc, char **argv)
     // tests/cmake/test_tray_language_wiring.sh).
     QObject::connect(tray, &ITray::targetLanguagePicked,
                      &controller, &AppController::pickTargetLanguage);
-    QObject::connect(tray, &ITray::quitRequested, app,
+    QObject::connect(tray, &ITray::quitRequested, app.get(),
                      [&]() { app->quit(); });   // trays only ask, the shell leaves
-    QObject::connect(&controller, &AppController::settingsRequested, app,
+    QObject::connect(&controller, &AppController::settingsRequested, app.get(),
                      [&]() {
                          SettingsDialog dlg(&settings);
                          dlg.exec();
                      });
-    QObject::connect(tray, &ITray::settingsRequested, app, [&]() {
+    QObject::connect(tray, &ITray::settingsRequested, app.get(), [&]() {
         SettingsDialog dlg(&settings);
         dlg.exec();
     });
 
     // Follow live settings changes made by the dialog, the tray menu, or
     // an external editor of config.ini (KConfigWatcher equivalent).
-    QObject::connect(&settings, &Settings::changed, app, [&]() {
+    QObject::connect(&settings, &Settings::changed, app.get(), [&]() {
 #ifdef LT_HAVE_X11
         if (auto *x = dynamic_cast<X11HotkeyBackend *>(hotkey.get())) {
             x->setIntervalMs(qint64(settings.pressInterval() * 1000.0));
@@ -287,7 +287,7 @@ int main(int argc, char **argv)
     if (QFile::exists(settings.filePath())) {
         configWatcher.addPath(settings.filePath());
     }
-    QObject::connect(&configWatcher, &QFileSystemWatcher::fileChanged, app,
+    QObject::connect(&configWatcher, &QFileSystemWatcher::fileChanged, app.get(),
                      [&](const QString &) {
                          settings.reload();
                          if (!QFile::exists(settings.filePath())) {
@@ -297,7 +297,7 @@ int main(int argc, char **argv)
 
     // First run (fresh install / first launch): greet, ask about
     // autostart, open settings - a new user must not need a terminal.
-    QTimer::singleShot(0, app, [&]() {
+    QTimer::singleShot(0, app.get(), [&]() {
         if (settings.firstRunDone()) {
             return;
         }

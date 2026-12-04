@@ -21,7 +21,7 @@
 
 namespace lt {
 
-ShellStartup runShellStartup(const ShellHooks &hooks, int argc, char **argv)
+ShellStartup runShellStartup(const ShellHooks &hooks, int &argc, char **argv)
 {
     ShellStartup st;
 

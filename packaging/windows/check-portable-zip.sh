@@ -55,7 +55,10 @@ bad()  { printf 'FAIL %s\n' "$*"; fail=1; }
 # only the writing tool can check is the bug that shipped 0.4.0.
 bsdtar="/c/Windows/System32/tar.exe"
 [ -x "$bsdtar" ] || bsdtar="$(command -v tar.exe || true)"
-[ -n "${bsdtar:-}" ] && [ -x "${bsdtar:-}" ] || bsdtar="$(command -v tar || true)"
+# No `tar` fallback: GNU tar is not libarchive and cannot read a zip, so asking
+# it made this gate red on every Linux box that never had the 0.4.0 bug. With no
+# bsdtar here, Python's zipfile below is the reader.
+[ -n "${bsdtar:-}" ] && [ -x "${bsdtar:-}" ] || bsdtar="$(command -v bsdtar || true)"
 have_py=1
 command -v python >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 || have_py=0
 

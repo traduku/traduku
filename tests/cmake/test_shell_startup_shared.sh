@@ -13,10 +13,14 @@
 # quiet about the other two, the report said "wl-clipboard" after the user set
 # TRADUKU_TRAY/CLIPBOARD=x11.
 #
-# What is asked, per shell:
+# What is asked:
 #   1. the startup runs through lt::runShellStartup(), and the shell does not
 #      call prepareCliEnvironment()/parseCommandLine() itself;
-#   2. collectBackends() fills the common rows through fillCommonBackends(), and
+#   2. the prologue takes argc by reference - QApplication stores a reference to
+#      it, and QCoreApplication::arguments() is built lazily from argc+argv, so
+#      a copy that dies with the frame crashes the first lazy reader (measured:
+#      the KDE shell's second copy, inside KDBusService);
+#   3. collectBackends() fills the common rows through fillCommonBackends(), and
 #      does not re-derive audio, reasoning, clipboard hint or autostart beside
 #      it.
 # What is NOT asked: the wiring after the prologue (gesture, notifier, tray,
@@ -46,7 +50,18 @@ for main in src/app/windows/main.cpp src/app/kde/main.cpp src/app/gnome/main.cpp
         fi
     done
 
-    # 2. the shared backend rows
+    # 2. the shared prologue's argc lifetime
+    if grep -q "int &argc" src/app/ShellStartup.h src/app/ShellStartup.cpp; then
+        echo "ok    the shared startup takes argc by reference"
+    else
+        echo "FAIL  runShellStartup takes argc by value: QApplication keeps a"
+        echo "      reference to it and QCoreApplication::arguments() is built"
+        echo "      lazily, so the copy dies with the frame (the KDE shell's"
+        echo "      second copy segfaulted in KDBusService for exactly this)."
+        status=1
+    fi
+
+    # 3. the shared backend rows
     if grep -q "fillCommonBackends" "$main"; then
         echo "ok    $main fills the common backend rows"
     else

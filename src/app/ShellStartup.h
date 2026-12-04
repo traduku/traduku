@@ -59,6 +59,10 @@ struct ShellStartup
     int exitCode = -1;
 };
 
-ShellStartup runShellStartup(const ShellHooks &hooks, int argc, char **argv);
+/// argc is taken by reference and handed to QApplication, which keeps a
+/// reference to it: QCoreApplication::arguments() is built lazily from argc+argv,
+/// so a by-value copy dies with this frame and the first lazy read segfaults.
+/// Measured: the KDE shell's second copy crashed in KDBusService -> arguments().
+ShellStartup runShellStartup(const ShellHooks &hooks, int &argc, char **argv);
 
 } // namespace lt
