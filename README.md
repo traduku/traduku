@@ -184,8 +184,12 @@ pretending they were not asked for. The suite size differs per OS by design:
 only on Windows (the real hook, the real registry hive).
 
 **What is measured where.** The e2e grid (real desktops in VMs, real keys)
-last ran end to end on the 0.3.0 packages; the 0.4.0 Linux packages are built
-and container-gated (`ctest` over Xvfb + `--selftest`), and the Windows shell
+last ran end to end on the 0.3.0 packages. The 0.5.0 Linux shell was built
+and measured on its target - Ubuntu 26.04.1, GNOME, Wayland: 50/50 ctest
+offscreen, 50/50 over Xvfb with `TRADUKU_REQUIRE_X11=1`, `--selftest --live`
+incl. a real translation, installed by `install.sh` and walked by hand
+(gesture, streaming window, sounds, tray) - but not on the VM grid, and no
+Arch package has been built for it yet. The Windows shell
 was walked by hand on a live Windows 11 desktop — the checklist, the findings
 it produced and the fixes pinned against them are ROADMAP.md §7.7–§7.8.
 

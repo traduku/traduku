@@ -1,3 +1,32 @@
+traduku (0.5.0-1) unstable; urgency=medium
+
+  * One Linux shell. src/app/gnome is the one Linux binary, and it ran on
+    Plasma as well as GNOME over Qt + D-Bus + exec, so the Plasma shell and
+    everything KF6 are deleted: KNotification, KDBusService (SingleInstance
+    was the same promise), the Ctrl+Alt+C global-shortcut fallback and its
+    GlobalShortcut setting - the pair gesture works everywhere, evdev first
+    with the X11/XWayland fallback, and the packaged udev rule now ships on
+    every distro.
+  * Four packages became two, and the split by desktop is gone: PKGBUILD and
+    debian are single-package traduku, wl-clipboard a hard Depends on Arch
+    too, and the .deb Provides/Conflicts/Replaces traduku-gnome so installed
+    GNOME boxes upgrade in place.
+  * One startup sequence and one set of common --backend-info rows: the three
+    shells' copies of "resolve backends, start, report" collapsed into
+    ShellStartup, so what a user reads out of --backend-info is what the
+    process chose.
+  * Autostart can be enabled/disabled from the tray even while another
+    instance holds the config file - the entry lands, it is not swallowed by
+    the running instance's save.
+  * The no-root installer is no-root again: install.sh died writing
+    /etc/xdg/autostart (a distro-packaging path, staged via DESTDIR for dpkg
+    and makepkg, now gated on the system prefix), and passes the prefix at
+    configure time, where an absolute install destination can see it.
+  * The Stage 0 spikes are gone from tools/ - the questions they answered are
+    the code they grew into.
+
+ -- Traduku contributors <dev@localhost>  Fri, 04 Dec 2026 13:10:42 +0100
+
 traduku (0.4.0-1) unstable; urgency=medium
 
   * Windows 10/11 is a platform this app ships for. traduku.exe is built GUI
