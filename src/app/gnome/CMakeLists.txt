@@ -39,8 +39,13 @@ install(FILES ${CMAKE_SOURCE_DIR}/packaging/gnome/traduku.desktop
 # /usr/etc/xdg/autostart, where no session ever reads it (the same shape of
 # packaging bug as the udev rule in the multiarch dir below). DESTDIR is still
 # honoured, so dpkg and makepkg both stage it correctly.
+# Gated on the system prefix: install.sh ("no root needed", prefix=$HOME/.local)
+# must not touch /etc; the user half (~/.config/autostart) is written by the
+# app itself (XdgAutostart), so a user install loses nothing.
+if(CMAKE_INSTALL_PREFIX MATCHES "^/usr")
 install(FILES ${CMAKE_SOURCE_DIR}/packaging/gnome/traduku.desktop
         DESTINATION /etc/xdg/autostart)
+endif()
 
 # The gesture reads /dev/input/event*, and nothing else in the stack does this
 # for keyboards: systemd's own 70-uaccess.rules tags joysticks, and

@@ -6,10 +6,10 @@ cd "$(dirname "$0")"
 
 PREFIX="${PREFIX:-$HOME/.local}"
 
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX"
 cmake --build build
 ctest --test-dir build --output-on-failure
-cmake --install build --prefix "$PREFIX"
+cmake --install build
 
 # Make the desktop entry findable in the user scope even when the prefix is
 # not in system paths.
