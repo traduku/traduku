@@ -267,6 +267,15 @@ add_test(NAME tray_language_wiring
 set_tests_properties(tray_language_wiring PROPERTIES TIMEOUT 120
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
 
+# The startup sequence and the common --backend-info rows exist once; three
+# main.cpp files, no compiler check between them, and the drift is on record
+# (KDE lost the headless branch, one shell printed one sound cue).
+add_test(NAME shell_startup_shared
+         COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_shell_startup_shared.sh
+                 ${CMAKE_SOURCE_DIR})
+set_tests_properties(shell_startup_shared PROPERTIES TIMEOUT 120
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
+
 # The 0.4.0 Windows release shipped an archive that no Windows user could open:
 # bsdtar wrote `./`-prefixed members, bsdtar read them back happily, and zipfldr
 # (Explorer, "Extract All") called the package invalid. The gate packs through

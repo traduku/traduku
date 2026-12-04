@@ -7,17 +7,16 @@
 #include "app/AppFlavour.h"
 #include "app/BackendInfo.h"
 #include "app/SelfTest.h"
+#include "app/ShellStartup.h"
 #include "app/TrayChoice.h"
 #include "app/cli.h"
-#include "core/llmstreamclient.h"
+#include "app/cli.h"
 #include "core/settings.h"
 #include "core/shortcutmonitor.h"
 #include "core/soundplayer.h"
 #include "core/chunkedtranslator.h"
-#include "core/translationengine.h"
 #include "platform/kde/KdeGlobalShortcut.h"
 #include "platform/kde/KdeNotifier.h"
-#include "platform/qt/QtClipboard.h"
 #include "platform/qt/QtTray.h"
 #include "platform/qt/SessionInfo.h"
 #include "platform/qt/XdgAutostart.h"
@@ -30,7 +29,6 @@
 #include <QDBusConnection>
 
 #include <QApplication>
-#include <QCommandLineParser>
 #include <QFile>
 #include <QFileSystemWatcher>
 #include <QMessageBox>
@@ -102,15 +100,7 @@ BackendReport collectBackends(Settings *settings)
     }
     r.desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
 
-    auto cb = createClipboard(r.sessionType, {}, QGuiApplication::clipboard());
-    r.clipboard = cb->backendName();
-    r.clipboardHint = cb->diagnostic();
-    if (r.clipboardHint.isEmpty()) {
-        // A forced TRADUKU_CLIPBOARD that did not take effect is the one case
-        // where the chosen backend has nothing to complain about and the user
-        // still has a question.
-        r.clipboardHint = forcedBackendProblem(r.clipboard);
-    }
+    fillCommonBackends(r, settings, QGuiApplication::clipboard());
 
 #ifdef LT_HAVE_X11
     // Conditions, not a probe: starting the X listener would spawn a child
@@ -167,25 +157,6 @@ BackendReport collectBackends(Settings *settings)
                      ? QStringLiteral("knotification") : QString();
     r.tray = QtTray::hostSupportsTray() ? trayDisplayName(QStringLiteral("qt"))
                                         : QStringLiteral("none (no tray host)");
-    // Sound is the failure nobody can see: the translation finishes, nothing
-    // chirps, and "switched off", "no sound theme" and "no player installed"
-    // look the same from outside. Same wording as the GNOME shell - the
-    // e2e greps this line on both desktops.
-    if (settings) {
-        SoundPlayer probe(settings);
-        const SoundReport rep = soundReport(probe);   // one function, every shell
-        r.audio = rep.summary;
-        r.audioCues = rep.cues;
-    }
-    // Plasma has no packaged entry (the first-run dialog asks instead), so this
-    // line normally names a file in ~/.config - or says there is none, which is
-    // the answer a user needs when the app did not come back after a reboot.
-    r.autostart = XdgAutostart(desktopBaseName(),
-                               QCoreApplication::applicationFilePath())
-                      .diagnostic();
-    r.reasoning = (settings && settings->disableReasoning())
-        ? QStringLiteral("skipped (request options sent)")
-        : QStringLiteral("NOT disabled - the model may stream hidden reasoning");
     return r;
 }
 
@@ -193,88 +164,27 @@ BackendReport collectBackends(Settings *settings)
 
 int main(int argc, char **argv)
 {
-    QStringList argvList;
-    argvList.reserve(argc);
-    for (int i = 0; i < argc; ++i) {
-        argvList << QString::fromLocal8Bit(argv[i]);
-    }
-    // Before the app object exists: on a headless box the platform plugin
-    // cannot be created at all and Qt aborts, so a CLI mode has to be given
-    // offscreen first. Shared with the GNOME shell (app/AppFlavour.cpp) -
-    // this rule written per shell is what left KDE aborting on --backend-info
-    // while GNOME answered it.
-    lt::prepareCliEnvironment(argvList);
-
-    // A mode that draws, on a machine with nothing to draw on, says so in a
-    // sentence instead of taking a Qt fatal and a core dump (measured over ssh:
-    // `traduku --selftest` gave "Aborted (core dumped)", rc 134).
-    if (const QString noDisplay = lt::displayAdviceForMissingDisplay(
-            argvList, lt::qtCanPickAPlatform(), /*onWindows=*/false);
-        !noDisplay.isEmpty()) {
-        qWarning().noquote() << noDisplay;
-        return 2;
-    }
-
-    QApplication app(argc, argv);
-    configureApplication(app, QStringLiteral("kde"), QStringLiteral(LT_VERSION));
-    QApplication::setQuitOnLastWindowClosed(false);   // tray-only app
-
-    // One parser for both shells (app/cli.cpp). It used to live in this file
-    // and be copied; the copy is what let `--version` print no version and
-    // `--backend-info` be unknown here while the GNOME shell answered it.
-    const CliOptions cli = parseCommandLine(app, argvList, QStringLiteral("kde"));
-    QTextStream out(stdout);
-    QTextStream err(stderr);
-    if (cli.wantsHelp) {
-        out << cliHelpText(app, QStringLiteral("kde")) << '\n';
+    // Everything up to the tray is shared (app/ShellStartup.cpp); the KDE
+    // widget rule (a QApplication for every mode) is a hook, not a fork.
+    ShellHooks hooks;
+    hooks.shell = QStringLiteral("kde");
+    hooks.version = QStringLiteral(LT_VERSION);
+    hooks.widgetsAlways = true;
+    hooks.collectBackends = [](Settings *s) { return collectBackends(s); };
+    // Plasma has its own notification server; the KF6 path is exercised by
+    // the tray and the controller, so this shell reports rather than tests.
+    hooks.notifyTest = [](QCoreApplication &) {
+        QTextStream(stdout) << QStringLiteral("notify: knotify (KDE notifications)\n");
         return 0;
-    }
-    if (cli.wantsVersion) {
-        out << QStringLiteral("traduku %1 (%2 shell)\n")
-                   .arg(QCoreApplication::applicationVersion(),
-                        prettyShellName(QStringLiteral("kde")));
-        return 0;
-    }
-    if (cli.exitCode != 0) {
-        for (const QString &e : cli.errors) {
-            err << "traduku: " << e << '\n';
-        }
-        err << "try --help\n";
-        return cli.exitCode;
-    }
+    };
 
-    // Settings("") would happily create a file named "", so the default path
-    // ($TRADUKU_CONFIG, then XDG) has to come from the other ctor.
-    std::unique_ptr<Settings> settingsHolder(cli.configPath.isEmpty()
-                                                 ? new Settings
-                                                 : new Settings(cli.configPath));
+    ShellStartup st = runShellStartup(hooks, argc, argv);
+    if (st.exitCode >= 0) {
+        return st.exitCode;
+    }
+    std::unique_ptr<QCoreApplication> app = std::move(st.app);
+    std::unique_ptr<Settings> settingsHolder = std::move(st.settings);
     Settings &settings = *settingsHolder;
-
-    switch (cli.mode) {
-    case CliOptions::Mode::BackendInfo:
-        out << formatBackendInfo(collectBackends(&settings));
-        return 0;
-    case CliOptions::Mode::SelfTest:
-        return runSelfTest(out, cli.live, cli.configPath) == 0 ? 0 : 1;
-    case CliOptions::Mode::Translate:
-        // The shared one-shot path (app/cli.cpp): clipboard by session, the
-        // missing-tool hint instead of "clipboard is empty", streaming stdout,
-        // 0/1. Writing it per shell is what made the two shells disagree about
-        // an empty clipboard.
-        return runOneShotMode(app, settings, cli);
-    case CliOptions::Mode::NotifyTest:
-        // Plasma has its own notification server; the KF6 path is exercised by
-        // the tray and the controller, so this shell reports rather than tests.
-        out << QStringLiteral("notify: knotify (KDE notifications)\n");
-        return 0;
-    case CliOptions::Mode::Autostart:
-        // Same command as the GNOME shell - it drives the object the tray menu
-        // drives, so "start at login" has one implementation reached two ways.
-        return runAutostartCommand(cli.autostartValue);
-    case CliOptions::Mode::Tray:
-        break;
-    }
-
 
     // ---- tray mode: single instance --------------------------------------
     // Requires a session bus (standard on KDE/GNOME; the KF6 service exits a
@@ -325,8 +235,8 @@ int main(int argc, char **argv)
 #endif
     ShortcutMonitor *monitor = nullptr;
     if (!hotkey) {
-        auto *shortcut = new KdeGlobalShortcut(&app);
-        monitor = new ShortcutMonitor(shortcut, &settings, &app);
+        auto *shortcut = new KdeGlobalShortcut(app);
+        monitor = new ShortcutMonitor(shortcut, &settings, app);
         monitor->start();
         tray->setToolTipSub(QStringLiteral("Global shortcut: %1 (press twice)")
                                .arg(settings.globalShortcut()));
@@ -352,21 +262,21 @@ int main(int argc, char **argv)
     // tests/cmake/test_tray_language_wiring.sh).
     QObject::connect(tray, &ITray::targetLanguagePicked,
                      &controller, &AppController::pickTargetLanguage);
-    QObject::connect(tray, &ITray::quitRequested, &app,
-                     [&]() { app.quit(); });   // trays only ask, the shell leaves
-    QObject::connect(&controller, &AppController::settingsRequested, &app,
+    QObject::connect(tray, &ITray::quitRequested, app,
+                     [&]() { app->quit(); });   // trays only ask, the shell leaves
+    QObject::connect(&controller, &AppController::settingsRequested, app,
                      [&]() {
                          SettingsDialog dlg(&settings);
                          dlg.exec();
                      });
-    QObject::connect(tray, &ITray::settingsRequested, &app, [&]() {
+    QObject::connect(tray, &ITray::settingsRequested, app, [&]() {
         SettingsDialog dlg(&settings);
         dlg.exec();
     });
 
     // Follow live settings changes made by the dialog, the tray menu, or
     // an external editor of config.ini (KConfigWatcher equivalent).
-    QObject::connect(&settings, &Settings::changed, &app, [&]() {
+    QObject::connect(&settings, &Settings::changed, app, [&]() {
 #ifdef LT_HAVE_X11
         if (auto *x = dynamic_cast<X11HotkeyBackend *>(hotkey.get())) {
             x->setIntervalMs(qint64(settings.pressInterval() * 1000.0));
@@ -377,7 +287,7 @@ int main(int argc, char **argv)
     if (QFile::exists(settings.filePath())) {
         configWatcher.addPath(settings.filePath());
     }
-    QObject::connect(&configWatcher, &QFileSystemWatcher::fileChanged, &app,
+    QObject::connect(&configWatcher, &QFileSystemWatcher::fileChanged, app,
                      [&](const QString &) {
                          settings.reload();
                          if (!QFile::exists(settings.filePath())) {
@@ -387,7 +297,7 @@ int main(int argc, char **argv)
 
     // First run (fresh install / first launch): greet, ask about
     // autostart, open settings - a new user must not need a terminal.
-    QTimer::singleShot(0, &app, [&]() {
+    QTimer::singleShot(0, app, [&]() {
         if (settings.firstRunDone()) {
             return;
         }
@@ -439,5 +349,5 @@ int main(int argc, char **argv)
     ready.trayAvailable = tray->isAvailable();
     lt::logReady(ready);
 
-    return app.exec();
+    return app->exec();
 }

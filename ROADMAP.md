@@ -1,8 +1,9 @@
 # Traduku — Roadmap (компактный)
 
 Только то, что **не сделано**. Всё закрытое, с доказательствами и замерами, —
-в истории этого файла: `git show HEAD:ROADMAP.md` (1324 строки на коммите
-`1e09e66`), в `git log` и в [ARCHITECTURE.md](ARCHITECTURE.md).
+в истории этого файла: `git show 1e09e66:ROADMAP.md` (1324 строки; `HEAD` уже
+компактная версия, так что ссылаться надо на коммит, а не на HEAD), в `git log`
+и в [ARCHITECTURE.md](ARCHITECTURE.md).
 
 **Нумерация.** Ссылки вида `ROADMAP.md §2`, `§7.8 item 5` в комментариях кода
 (~70 штук) относятся к **полной** версии файла, не к этой. Разделы здесь
@@ -42,6 +43,11 @@ X11, Windows 10/11. Ядро (`core/`) и UI (`ui/`) про DE и ОС не зн
   кандидат, когда матрица разрастётся.
 
 ### Продукт
+- **`GlobalShortcut` работает только на Plasma.** Его читает `ShortcutMonitor`,
+  а его создаёт только `kde/main.cpp` (KGlobalAccel). На GNOME и Windows поле в
+  диалоге настроек меняет ключ, который никто не читает; README это теперь
+  говорит прямо. Спрятать поле там, где нет `IGlobalShortcut`, — решение
+  оператора (это изменение поведения, не текста).
 - **Иконка приложения не поставляется.** `.desktop` одалживает
   `accessories-dictionary` из темы; `dpkg -L traduku-gnome | grep icons` = 0.
 - **Klipper + `TRADUKU_CLIPBOARD=x11` на Wayland-Plasma:** там X-селекция и

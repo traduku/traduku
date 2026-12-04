@@ -3,7 +3,11 @@
 #include <QList>
 #include <QString>
 
+class QClipboard;
+
 namespace lt {
+
+class Settings;
 
 /// One hotkey backend that was tried, and why it was taken or dropped
 /// ("chosen", "unavailable on wayland", "portal.Error.NotAllowed: ...").
@@ -49,5 +53,22 @@ struct BackendReport
 /// "key: value" per line. Only non-empty fields are printed, so a healthy
 /// machine produces no advice at all.
 QString formatBackendInfo(const BackendReport &r);
+
+/*
+ * Fills the rows every shell prints identically: clipboard, reasoning, sound,
+ * autostart. Each shell's collectBackends() keeps only the rows where the OS
+ * really differs (session, desktop, gesture, notifier, tray).
+ *
+ * Three copies of this block sat in three main()s, and the drift is on record:
+ * one shell printed one sound cue and stayed quiet about the other two, and a
+ * `--backend-info` that disagrees with the knob the user turned is the report a
+ * support thread cannot trust.
+ *
+ * `r.sessionType` must be filled before the call: the Unix clipboard decision
+ * reads it. `settings` may be null (--backend-info runs without a config), and
+ * the rows that need a config are then left empty.
+ */
+void fillCommonBackends(BackendReport &r, Settings *settings,
+                        QClipboard *qtClipboard);
 
 } // namespace lt

@@ -10,6 +10,7 @@
 
 #include "app/PlatformBackends.h"
 #include "app/AppFlavour.h"
+#include "app/BackendInfo.h"
 #include "app/SingleInstance.h"
 
 #include "core/settings.h"
@@ -36,6 +37,25 @@ const char *const kSelfTestId = "traduku-selftest";
 std::unique_ptr<IClipboard> createDefaultClipboard(QClipboard *qtClipboard)
 {
     return createClipboard(sessionType(), {}, qtClipboard);
+}
+
+void fillClipboardReport(BackendReport &r, QClipboard *qtClipboard)
+{
+    // One decision for both questions: what the report says and what the app
+    // does come from the same call. The report used to hardcode "wl-clipboard"
+    // whenever the tools were present, so it kept saying wl-clipboard after the
+    // user set TRADUKU_CLIPBOARD=x11 - the knob and the diagnostic disagreed,
+    // and the user could not tell which one was lying. The factory answers
+    // without blocking: it builds a reader only after the probe said it works.
+    auto cb = createClipboard(r.sessionType, {}, qtClipboard);
+    r.clipboard = cb->backendName();
+    r.clipboardHint = cb->diagnostic();
+    if (r.clipboardHint.isEmpty()) {
+        // A forced TRADUKU_CLIPBOARD that did not take effect is the one case
+        // where the chosen backend has nothing to complain about and the user
+        // still has a question.
+        r.clipboardHint = forcedBackendProblem(r.clipboard);
+    }
 }
 
 std::unique_ptr<IAutostart> createDefaultAutostart(const QString &exePath)

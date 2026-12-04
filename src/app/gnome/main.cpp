@@ -1,23 +1,23 @@
 // traduku: GNOME shell around the platform-agnostic core.
 //
-// Composition only: settings, backends (clipboard/gesture/notifier/sounds/
-// autostart), the AppController and the tray. No business logic here.
+// Composition only, and only the part that is GNOME's own: which gesture
+// backend (/dev/input), which notifier (freedesktop D-Bus), which tray, in
+// which order. Everything from argv to the CLI modes is app/ShellStartup.cpp.
 //
 // Deliberately NO KF6 (ROADMAP.md §2): GNOME ships none of it, and every
 // layer this shell needs - tray (SNI + dbusmenu), notifications (FDO),
-// global shortcut (gsettings), gesture (/dev/input), clipboard (wl-clipboard)
-// - is plain D-Bus/ioctl/exec, so the GNOME build links Qt and nothing else.
+// gesture (/dev/input), clipboard (wl-clipboard) - is plain D-Bus/ioctl/exec,
+// so the GNOME build links Qt and nothing else.
 //
-// Stage status (ROADMAP.md §3): this is the Stage 1 skeleton. The CLI
-// modes (--translate, --selftest, --backend-info) are complete; the tray
-// mode is refused until the gesture/notifier/tray layers land (Stages 3, 2,
-// 5) - refusing loudly beats starting an app that silently never reacts to
-// Ctrl+C+C.
+// A box without keyboard ACLs has no gesture, and the shell refuses to start
+// rather than running deaf: an app whose only interface is a key gesture is
+// not an app that ignores the key.
 
 #include "app/AppController.h"
 #include "app/AppFlavour.h"
 #include "app/BackendInfo.h"
 #include "app/SelfTest.h"
+#include "app/ShellStartup.h"
 #include "app/TrayChoice.h"
 #include "app/SingleInstance.h"
 #include "app/cli.h"
@@ -38,17 +38,10 @@
 #include "ui/TranslatorWindow.h"
 
 #include <QApplication>
-#include <QDir>
 #include <QShortcut>
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QTextStream>
-
-#include <cerrno>
-#include <fcntl.h>
-#include <linux/input.h>
-#include <sys/ioctl.h>
-#include <unistd.h>
 
 using namespace lt;
 
@@ -60,8 +53,9 @@ namespace {
 /// app/AppFlavour.cpp - because two copies of it is how KDE ended up with no
 /// headless path at all.
 /// The gesture stack (ROADMAP.md §2): /dev/input is the primary because
-/// it is the only channel that sees the literal Ctrl+C+C on Wayland. The
-/// gsettings shortcut fallback lands in the next commit; until then a box
+/// it is the only channel that sees the literal Ctrl+C+C on Wayland. There is
+/// no fallback here by design (ROADMAP.md §X: the gsettings one is written only
+/// when a system appears where /dev/input is closed by policy), so a box
 /// without keyboard ACLs has no gesture and the shell refuses to start
 /// rather than running deaf.
 struct GestureSetup
@@ -115,22 +109,7 @@ BackendReport collectBackends(Settings *settings)
     }
     r.desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
 
-    // One decision for both questions: what the report says and what the app
-    // does must come from the same call. This used to hardcode "wl-clipboard"
-    // here whenever the tools were present, which meant the report kept
-    // saying wl-clipboard after the user set TRADUKU_CLIPBOARD=x11 - the knob
-    // and the diagnostic disagreed, and the user could not tell which one was
-    // lying. The factory already answers without blocking: it only constructs
-    // a reader after the probe said it works.
-    auto cb = createClipboard(r.sessionType, {}, QGuiApplication::clipboard());
-    r.clipboard = cb->backendName();
-    r.clipboardHint = cb->diagnostic();
-    if (r.clipboardHint.isEmpty()) {
-        // A forced TRADUKU_CLIPBOARD that did not take effect is the one case
-        // where the chosen backend has nothing to complain about and the user
-        // still has a question.
-        r.clipboardHint = forcedBackendProblem(r.clipboard);
-    }
+    fillCommonBackends(r, settings, QGuiApplication::clipboard());
 
     // gesture/notifier/tray: the gesture is probed for real (start/stop),
     // which is the only way --backend-info can tell "works" from "no ACL".
@@ -142,32 +121,11 @@ BackendReport collectBackends(Settings *settings)
     // The FDO service is what gnome-shell actually shows; no KF6, no
     // libnotify, one D-Bus call.
     r.notifier = FdoNotifier::isAvailable() ? QStringLiteral("fdo") : QString();
-    // --backend-info may be called without a config (collectBackends(nullptr)
-    // is legal), so nothing here may assume settings exists.
-    r.reasoning = settings && settings->disableReasoning()
-        ? QStringLiteral("skipped (request options sent)")
-        : QStringLiteral("NOT disabled - the model may stream hidden reasoning");
     // GNOME 50 + the appindicator extension gives an SNI watcher, and Qt's
     // QSystemTrayIcon is Qt's own generic SNI client there (D3). Without a
     // watcher the app still works - so report, do not fail.
     r.tray = QtTray::hostSupportsTray() ? trayDisplayName(QStringLiteral("qt"))
                                        : trayDisplayName(QStringLiteral("none"));
-    // Sound is the failure nobody can see: the translation finishes, nothing
-    // chirps, and "switched off", "no sound theme" and "no player installed"
-    // look identical from the outside. Naming the player that would run is the
-    // point - on ubuntu-gnome that is pw-play alone (measured: no paplay, no
-    // aplay), which is exactly the answer a guess would get wrong.
-    if (settings) {
-        SoundPlayer probe(settings);
-        const SoundReport rep = soundReport(probe);   // one function, every shell
-        r.audio = rep.summary;
-        r.audioCues = rep.cues;
-    }
-    // "Does it come back at login?" is answered by a file the package owns on
-    // this desktop and by the user on Plasma; the report says which.
-    r.autostart = XdgAutostart(desktopBaseName(),
-                               QCoreApplication::applicationFilePath())
-                      .diagnostic();
     return r;
 }
 
@@ -207,76 +165,23 @@ int doNotifyTest()
 
 int main(int argc, char **argv)
 {
-    QStringList argvList;
-    argvList.reserve(argc);
-    for (int i = 0; i < argc; ++i) {
-        argvList << QString::fromLocal8Bit(argv[i]);
-    }
+    // Everything up to the tray is shared (app/ShellStartup.cpp): the QPA for
+    // headless boxes, the app object, the parser, the settings file and the
+    // console modes. This file keeps the wiring that is GNOME's own.
+    ShellHooks hooks;
+    hooks.shell = QStringLiteral("gnome");
+    hooks.version = QStringLiteral(LT_VERSION);
+    hooks.collectBackends = [](Settings *s) { return collectBackends(s); };
+    hooks.notifyTest = [](QCoreApplication &) { return doNotifyTest(); };
 
-    lt::prepareCliEnvironment(argvList);
-
-    // Same promise as the KDE shell: a mode that draws, with nothing to draw on,
-    // says so in a sentence. `traduku --selftest` over ssh took a Qt fatal and
-    // left a core dump instead, and a core dump is not an instruction.
-    if (const QString noDisplay = lt::displayAdviceForMissingDisplay(
-            argvList, lt::qtCanPickAPlatform(), /*onWindows=*/false);
-        !noDisplay.isEmpty()) {
-        qWarning().noquote() << noDisplay;
-        return 2;
+    ShellStartup st = runShellStartup(hooks, argc, argv);
+    if (st.exitCode >= 0) {
+        return st.exitCode;
     }
-
-    std::unique_ptr<QCoreApplication> app(
-        lt::needsWidgets(argvList)
-            ? static_cast<QCoreApplication *>(new QApplication(argc, argv))
-            : static_cast<QCoreApplication *>(new QGuiApplication(argc, argv)));
-    if (auto *widgetApp = qobject_cast<QApplication *>(app.get())) {
-        widgetApp->setQuitOnLastWindowClosed(false);   // tray-only app
-    }
-    configureApplication(*app, QStringLiteral("gnome"), QStringLiteral(LT_VERSION));
-
-    const CliOptions cli = parseCommandLine(*app, argvList, QStringLiteral("gnome"));
-    QTextStream out(stdout), err(stderr);
-
-    if (cli.wantsHelp) {
-        out << cliHelpText(*app, QStringLiteral("gnome")) << '\n';
-        return 0;
-    }
-    if (cli.wantsVersion) {
-        out << QStringLiteral("traduku %1 (%2 shell)\n")
-                   .arg(QCoreApplication::applicationVersion(),
-                        prettyShellName(QStringLiteral("gnome")));
-        return 0;
-    }
-    if (cli.exitCode != 0) {
-        for (const QString &e : cli.errors) {
-            err << "traduku: " << e << '\n';
-        }
-        err << "try --help\n";
-        return cli.exitCode;
-    }
-
-    // Settings("") would happily create a file named "", so the default
-    // path ($TRADUKU_CONFIG, then XDG) has to come from the other ctor.
-    std::unique_ptr<Settings> settingsHolder(cli.configPath.isEmpty()
-                                                 ? new Settings
-                                                 : new Settings(cli.configPath));
+    std::unique_ptr<QCoreApplication> app = std::move(st.app);
+    std::unique_ptr<Settings> settingsHolder = std::move(st.settings);
     Settings &settings = *settingsHolder;
-
-    switch (cli.mode) {
-    case CliOptions::Mode::BackendInfo:
-        out << formatBackendInfo(collectBackends(&settings));
-        return 0;
-    case CliOptions::Mode::SelfTest:
-        return runSelfTest(out, cli.live, cli.configPath) == 0 ? 0 : 1;
-    case CliOptions::Mode::Translate:
-        return runOneShotMode(*app, settings, cli);
-    case CliOptions::Mode::NotifyTest:
-        return doNotifyTest();
-    case CliOptions::Mode::Autostart:
-        return runAutostartCommand(cli.autostartValue);
-    case CliOptions::Mode::Tray:
-        break;
-    }
+    QTextStream out(stdout), err(stderr);
 
     // ---- tray mode ------------------------------------------------------
     // One Traduku per session: a second launch wakes the running one instead

@@ -7,7 +7,7 @@ Analyzed: 13,453 lines of src/, 13,663 of tests/, 4,653 of tools/, 967 of CMake,
  interfaces seam has 2–5 tested implementations each. The weight is in three copies of the composition root, dev-era
  scaffolding that ships in the default build, and a three-file prose layer that has already rotted.
 
- Tier 1 — delete, no feature at risk (grep-verified)
+ Tier 1 — delete, no feature at risk (grep-verified)  (done, commit 6ffc972)
 
  ┌─────────────────────────────────┬────────────────────────────────────────────────────────────────────────┬────────┐
  │ what                            │ evidence                                                               │ LOC    │
@@ -29,7 +29,7 @@ Analyzed: 13,453 lines of src/, 13,663 of tests/, 4,653 of tools/, 967 of CMake,
  Spike caveat: 4 code comments cite tools/spike/tray-spike.cpp as the measurement behind a decision. Deleting the tool
  deletes the evidence — keep the one-line measured conclusion in the comment, drop the pointer (the code is in git).
 
- Tier 2 — merge the copies (this codebase's own rule: "a rule kept twice eventually disagrees with itself")
+ Tier 2 — merge the copies (this codebase's own rule: "a rule kept twice eventually disagrees with itself")  (done, commit 4992a96: prologue + common --backend-info rows merged, shells 1416->1177 lines; tray tails deliberately NOT merged - they differ in object lifetime and there is no Linux compiler here. src/ is +60 lines because the shared file carries the comments of all three copies.)
 
  Three main()s: 1,416 lines. Measured overlap: gnome↔windows share 105 identical lines of 177/253, gnome↔kde 58.
  prepareCliEnvironment → display refusal → app object → configureApplication → parseCommandLine → help/version/errors
@@ -44,7 +44,7 @@ Analyzed: 13,453 lines of src/, 13,663 of tests/, 4,653 of tools/, 967 of CMake,
  copies of the report is how one shell prints one sound cue and stays quiet about the other two — which already
  happened (see soundReport()'s comment). One report builder fed by a facts struct. −~150 LOC.
 
- Tier 3 — your decision, these trade features
+ Tier 3 — your decision, these trade features  (NOT STARTED - stopped here as agreed; needs the Linux environment)
 
  Two Linux shells. The GNOME shell's needs are Qt + D-Bus + exec: SNI tray, FDO notifications and the X11/evdev
  listeners all work on Plasma. One binary would drop app/kde/main.cpp, platform/kde/, the KF6 dependency set,
@@ -58,7 +58,7 @@ Analyzed: 13,453 lines of src/, 13,663 of tests/, 4,653 of tools/, 967 of CMake,
  schedule in CI, or delete it — I won't choose for you. The container gate (ctest over Xvfb + --selftest) is the cheap
  replacement, not the equivalent.
 
- Tier 4 — the prose layer
+ Tier 4 — the prose layer  (done, commit 1ab235b: ARCHITECTURE rewritten to match the code, AppFlavour.h 287->183 lines, README's false Ctrl+Alt+C fallback claim fixed, ROADMAP's dead `git show HEAD:` pointer fixed, orphaned includes removed. Comment share of src/ is unchanged at 21%: the essays that remain are measured bug histories, and cutting them is a loss, not a saving.)
 
  - ARCHITECTURE.md is stale and says so confidently. It documents the Wayland clipboard as org.kde.KClipboard D-Bus +
    wlr + raw wl_data_device + portal; the code is wl-paste/wl-copy (65-line header). It lists a KdeTray that doesn't

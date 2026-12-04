@@ -24,9 +24,9 @@
 #include "app/BackendInfo.h"
 #include "app/PlatformBackends.h"
 #include "app/SelfTest.h"
+#include "app/ShellStartup.h"
 #include "app/SingleInstance.h"
 #include "app/TrayChoice.h"
-#include "platform/win/WinClipboardPolicy.h"
 #include "app/cli.h"
 #include "core/chunkedtranslator.h"
 #include "core/settings.h"
@@ -46,7 +46,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLibraryInfo>
-#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QMessageBox>
 #include <QShortcut>
@@ -92,16 +91,7 @@ BackendReport collectBackends(Settings *settings)
     r.sessionType = winSessionString(facts);
     r.desktop = QStringLiteral("Windows %1").arg(QSysInfo::productVersion());
 
-    auto cb = createDefaultClipboard(QGuiApplication::clipboard());
-    r.clipboard = cb->backendName();
-    r.clipboardHint = cb->diagnostic();
-    if (r.clipboardHint.isEmpty()) {
-        // The one knob this OS cannot honour, said out loud rather than
-        // ignored: a debugging handle that changes nothing looks like a
-        // clipboard that works.
-        r.clipboardHint = windowsClipboardProblem(
-            qEnvironmentVariable("TRADUKU_CLIPBOARD"));
-    }
+    fillCommonBackends(r, settings, QGuiApplication::clipboard());
 
     Settings probeSettings;   // --backend-info must not need a config file
     GestureSetup gesture = createGesture(probeSettings);
@@ -126,19 +116,6 @@ BackendReport collectBackends(Settings *settings)
         ? trayDisplayName(QStringLiteral("qt"))
         : trayDisplayName(QStringLiteral("none"));
 
-    r.reasoning = settings && settings->disableReasoning()
-        ? QStringLiteral("skipped (request options sent)")
-        : QStringLiteral("NOT disabled - the model may stream hidden reasoning");
-
-    if (settings) {
-        std::unique_ptr<SoundPlayer> sound(createDefaultSoundPlayer(settings));
-        const SoundReport rep = soundReport(*sound);   // one function, every shell
-        r.audio = rep.summary;
-        r.audioCues = rep.cues;
-    }
-
-    r.autostart = createDefaultAutostart(QCoreApplication::applicationFilePath())
-                      ->diagnostic();
     return r;
 }
 
@@ -165,77 +142,80 @@ int doNotifyTest()
 
 int main(int argc, char **argv)
 {
-    QStringList argvList;
-    argvList.reserve(argc);
-    for (int i = 0; i < argc; ++i) {
-        argvList << QString::fromLocal8Bit(argv[i]);
-    }
-
-    // The platform answers, not the X11 variables: on a logged-in Windows
-    // desktop a console mode may use the real platform, and then
-    // --backend-info reports the tray that is actually there instead of
-    // "none (no tray host)" - which it said only because we had forced
-    // offscreen by asking a Unix question.
-    lt::prepareCliEnvironment(argvList, lt::platformHasInteractiveDesktop());
-
-    // The console modes of a GUI binary. Decided by the same pure rule the unit
-    // suite pins, carried out here (WinConsole.h).
-    if (lt::decideConsoleAttach(/*onWindows=*/true, winHasConsole(),
-                               /*trayApp=*/!lt::printsToTerminal(argvList))
-        == lt::ConsoleDecision::Attach) {
-        winAttachToParentConsole();
-    }
-
-    // Qt's default handler on Windows sends qWarning() to OutputDebugString
-    // when the process has no console of its own - which a GUI binary never
-    // does - so the advice below (and every later diagnostic in a console mode)
-    // reached a debugger instead of the person who typed the command. Measured:
-    // `--selftest` with no usable desktop exited 2 having printed nothing.
-    // The line itself is formatted by the tested pure rule; only the fputs is
-    // from here, and it is installed in the shell rather than in platform/win
-    // because this is the one target that may see both halves.
-    qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &,
-                              const QString &text) {
-        const char *name = "debug";
-        switch (type) {
-        case QtDebugMsg: name = "debug"; break;
-        case QtInfoMsg: name = "info"; break;
-        case QtWarningMsg: name = "warning"; break;
-        case QtCriticalMsg: name = "critical"; break;
-        case QtFatalMsg: name = "fatal"; break;
+    // Everything up to the tray is shared (app/ShellStartup.cpp). What is
+    // Windows-only is passed as hooks: the console a GUI binary has to go and
+    // borrow, the message handler that keeps its diagnostics out of
+    // OutputDebugString, the plugin probe, and a refusal that has to reach a
+    // screen when there is no terminal to read it.
+    ShellHooks hooks;
+    hooks.shell = QStringLiteral("windows");
+    hooks.version = QStringLiteral(LT_VERSION);
+    hooks.onWindows = true;
+    hooks.canPickPlatform = lt::platformHasInteractiveDesktop;
+    hooks.collectBackends = [](Settings *s) { return collectBackends(s); };
+    hooks.notifyTest = [](QCoreApplication &) { return doNotifyTest(); };
+    hooks.beforeApp = [argc, argv]() {
+        // The console modes of a GUI binary. Decided by the same pure rule the
+        // unit suite pins, carried out here (WinConsole.h).
+        QStringList argvList;
+        argvList.reserve(argc);
+        for (int i = 0; i < argc; ++i) {
+            argvList << QString::fromLocal8Bit(argv[i]);
         }
-        const QString line = lt::qtConsoleMessage(QLatin1String(name), text);
-        if (line.isEmpty()) {
-            return;
+        if (lt::decideConsoleAttach(/*onWindows=*/true, winHasConsole(),
+                                   /*trayApp=*/!lt::printsToTerminal(argvList))
+            == lt::ConsoleDecision::Attach) {
+            winAttachToParentConsole();
         }
-        fputs(qPrintable(line), stderr);
-        fputc('\n', stderr);
-        fflush(stderr);
-        if (type == QtFatalMsg) {
-            // qFatal's contract is "print, then abort" - and for a
-            // GUI-subsystem binary, abort means a Windows error dialog and a
-            // process content to wait for a click that a service session never
-            // delivers (a stray traduku.exe behind an invisible window, killed
-            // by hand; tst_consolefatal catches it as a process that never
-            // returns). The line above already says what is missing and what to
-            // do about it, so leaving with the CLI's "this machine cannot do
-            // that" code is the honest ending - a crash code is an accident,
-            // not an answer.
-            _exit(2);
-        }
-    });
 
-    // A QT_QPA_PLATFORM that names an absent plugin used to end the same way:
-    // Qt's fatal message, then the dialog. Asking the directory instead of Qt
-    // costs a readdir and buys a sentence.
-    {
+        // Qt's default handler on Windows sends qWarning() to
+        // OutputDebugString when the process has no console of its own - which a
+        // GUI binary never does - so the advice below (and every later
+        // diagnostic in a console mode) reached a debugger instead of the
+        // person who typed the command. Measured: `--selftest` with no usable
+        // desktop exited 2 having printed nothing. The line itself is formatted
+        // by the tested pure rule; only the fputs is from here.
+        qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &,
+                                  const QString &text) {
+            const char *name = "debug";
+            switch (type) {
+            case QtDebugMsg: name = "debug"; break;
+            case QtInfoMsg: name = "info"; break;
+            case QtWarningMsg: name = "warning"; break;
+            case QtCriticalMsg: name = "critical"; break;
+            case QtFatalMsg: name = "fatal"; break;
+            }
+            const QString line = lt::qtConsoleMessage(QLatin1String(name), text);
+            if (line.isEmpty()) {
+                return;
+            }
+            fputs(qPrintable(line), stderr);
+            fputc('\n', stderr);
+            fflush(stderr);
+            if (type == QtFatalMsg) {
+                // qFatal's contract is "print, then abort" - and for a
+                // GUI-subsystem binary, abort means a Windows error dialog and a
+                // process content to wait for a click that a service session
+                // never delivers (a stray traduku.exe behind an invisible
+                // window, killed by hand; tst_consolefatal catches it as a
+                // process that never returns). The line above already says what
+                // is missing and what to do about it, so leaving with the CLI's
+                // "this machine cannot do that" code is the honest ending - a
+                // crash code is an accident, not an answer.
+                _exit(2);
+            }
+        });
+
+        // A QT_QPA_PLATFORM that names an absent plugin used to end the same
+        // way: Qt's fatal message, then the dialog. Asking the directory
+        // instead of Qt costs a readdir and buys a sentence.
         QStringList installed;
         const QString suffix = QStringLiteral(".dll");
         QStringList dirs;
         // Where plugins can be: beside this exe (a windeployqt package), and
         // Qt's own tree when it is still installed - the development case.
-        // Asked of the OS and of QLibraryInfo, never of QCoreApplication:
-        // none of that exists yet, and asking prints "please instantiate the
+        // Asked of the OS and of QLibraryInfo, never of QCoreApplication: none
+        // of that exists yet, and asking prints "please instantiate the
         // QApplication object first" and answers with the *current directory* -
         // which once told a complete package that it had no plugins at all.
         const QString self = lt::winModuleFilePath();
@@ -259,77 +239,31 @@ int main(int argc, char **argv)
             QTextStream(stderr) << why << "\n";
             return 2;
         }
-    }
-
-    // The desktop question, of the OS that owns it. Asking
+        return 0;
+    };
+    // Started by double-click there is no terminal for this sentence, so it
+    // goes on the screen - and leaves by itself if nobody is sitting at this
+    // machine. The desktop question is answered by the OS that owns it: asking
     // AppFlavour::qtCanPickAPlatform() here (DISPLAY, WAYLAND_DISPLAY) made
-    // every Windows desktop answer "no display": the GUI mode printed advice
-    // into a terminal that a double-click does not have, and exited. tst_wingui
-    // runs the real exe with no arguments in both kinds of session.
-    if (const QString noDisplay = lt::displayAdviceForMissingDisplay(
-            argvList, lt::platformHasInteractiveDesktop(), /*onWindows=*/true);
-        !noDisplay.isEmpty()) {
+    // every Windows desktop answer "no display", the GUI mode printed advice
+    // into a terminal a double-click does not have, and exited. tst_wingui runs
+    // the real exe with no arguments in both kinds of session.
+    hooks.displayRefusal = [](const QString &advice) {
         if (lt::guiRefusalNeedsDialog(winHasConsole())) {
-            // Started by double-click: there is no terminal for this sentence,
-            // so it goes on the screen - and leaves by itself if nobody is
-            // sitting at this machine.
-            winShowModalError(QStringLiteral("Traduku"), noDisplay, 30000);
+            winShowModalError(QStringLiteral("Traduku"), advice, 30000);
         } else {
-            qWarning().noquote() << noDisplay;
+            qWarning().noquote() << advice;
         }
-        return 2;
-    }
+    };
 
-    std::unique_ptr<QCoreApplication> app(
-        lt::needsWidgets(argvList)
-            ? static_cast<QCoreApplication *>(new QApplication(argc, argv))
-            : static_cast<QCoreApplication *>(new QGuiApplication(argc, argv)));
-    if (auto *widgetApp = qobject_cast<QApplication *>(app.get())) {
-        widgetApp->setQuitOnLastWindowClosed(false);   // tray-only app
+    ShellStartup st = runShellStartup(hooks, argc, argv);
+    if (st.exitCode >= 0) {
+        return st.exitCode;
     }
-    configureApplication(*app, QStringLiteral("windows"), QStringLiteral(LT_VERSION));
-
-    const CliOptions cli = parseCommandLine(*app, argvList, QStringLiteral("windows"));
-    QTextStream out(stdout), err(stderr);
-
-    if (cli.wantsHelp) {
-        out << cliHelpText(*app, QStringLiteral("windows")) << '\n';
-        return 0;
-    }
-    if (cli.wantsVersion) {
-        out << QStringLiteral("traduku %1 (%2 shell)\n")
-                   .arg(QCoreApplication::applicationVersion(),
-                        prettyShellName(QStringLiteral("windows")));
-        return 0;
-    }
-    if (cli.exitCode != 0) {
-        for (const QString &e : cli.errors) {
-            err << "traduku: " << e << '\n';
-        }
-        err << "try --help\n";
-        return cli.exitCode;
-    }
-
-    std::unique_ptr<Settings> settingsHolder(cli.configPath.isEmpty()
-                                                 ? new Settings
-                                                 : new Settings(cli.configPath));
+    std::unique_ptr<QCoreApplication> app = std::move(st.app);
+    std::unique_ptr<Settings> settingsHolder = std::move(st.settings);
     Settings &settings = *settingsHolder;
-
-    switch (cli.mode) {
-    case CliOptions::Mode::BackendInfo:
-        out << formatBackendInfo(collectBackends(&settings));
-        return 0;
-    case CliOptions::Mode::SelfTest:
-        return runSelfTest(out, cli.live, cli.configPath) == 0 ? 0 : 1;
-    case CliOptions::Mode::Translate:
-        return runOneShotMode(*app, settings, cli);
-    case CliOptions::Mode::NotifyTest:
-        return doNotifyTest();
-    case CliOptions::Mode::Autostart:
-        return runAutostartCommand(cli.autostartValue);
-    case CliOptions::Mode::Tray:
-        break;
-    }
+    QTextStream out(stdout), err(stderr);
 
     // ---- tray mode ------------------------------------------------------
     SingleInstance instance;      // the named pipe is the token here

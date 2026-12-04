@@ -9,7 +9,7 @@ Select text, press **Ctrl+C twice** — get a translation in a pop-up window and
 
 - confidential and unlimited (when using a local AI)
 - runs on **Linux** (Arch/Debian/Ubuntu, X11/Wayland, KDE/GNOME) and **Windows**.
-- Call translation with double `Ctrl+C` (`Ctrl+Alt+C` as a fallback).
+- Call translation with double `Ctrl+C` (on Plasma, `Ctrl+Alt+C` as a fallback).
 - Two-panes window that streams and re-translates as you edit.
 - Long texts are split into chunks by paragraphs and translated in parallel.
 - Sound notifications for start / finish / failure
@@ -70,7 +70,7 @@ Double-clicking `traduku.exe` starts the tray app — by design no window appear
 | | Plasma (X11 / Wayland) | GNOME on Wayland | Windows 10/11 |
 |---|---|---|---|
 | gesture | XI2 raw · X RECORD helper (XWayland) | evdev `/dev/input/event*` | `WH_KEYBOARD_LL` hook |
-| shortcut fallback | KGlobalAccel (`Ctrl+Alt+C`) | none | `Ctrl+Alt+C` |
+| shortcut fallback | KGlobalAccel (`Ctrl+Alt+C`) | none | none (the hook sees the literal Ctrl+C+C) |
 | clipboard | Qt (X11) · `wl-clipboard` | `wl-clipboard`, X11 selection on an X11 session | Qt (win32) |
 | notifications | KNotification | freedesktop D-Bus | tray balloon (`Shell_NotifyIcon`) |
 | tray | `QSystemTrayIcon` (SNI) | `QSystemTrayIcon` — needs an SNI host (pre-installed in Ubuntu) | `QSystemTrayIcon` |
@@ -117,7 +117,7 @@ Windows), plain INI under `[General]`. Override order, highest first:
 | `ApiUrl` · `ApiKey` · `Model` | `http://localhost:11434/v1` · *(empty)* · `llama3.1` | the OpenAI-compatible endpoint (`<ApiUrl>/chat/completions`) |
 | `TargetLanguage` | from locale | destination language code |
 | `PressInterval` | `0.5` | seconds in which the second Ctrl+C counts |
-| `GlobalShortcut` | `Ctrl+Alt+C` | fallback shortcut (press twice) |
+| `GlobalShortcut` | `Ctrl+Alt+C` | fallback shortcut (press twice) — Plasma only: it is registered through KGlobalAccel, and GNOME and Windows have no fallback |
 | `CopyResult` | `true` | put the translation back on the clipboard |
 | `AutoTranslate` · `AutoTranslateDelay` | `true` · `0.6` | re-translate the edited paragraphs after the source pane settles |
 | `MaxWholeTextChars` | `6000` | at or under this, one whole-text request (document mode) instead of per-chunk requests |
@@ -181,8 +181,8 @@ packaging/windows/build-portable.sh
 Qt 6.8.3 win64_mingw + MinGW 13.1. No PkgConfig, no X11, no
 KF6 — those layers are excluded by platform, and CMake says so rather than
 pretending they were not asked for. The suite size differs per OS by design:
-41 test rows build on Linux, 39 on Windows, plus 5 shell gates — 46 on Linux,
-44 on Windows; 7 rows exist only on Linux (X11, evdev, XDG autostart, FDO), 5
+41 test rows build on Linux, 39 on Windows, plus 10 shell gates — 51 on Linux,
+49 on Windows (`ctest -N` prints the list); 7 rows exist only on Linux (X11, evdev, XDG autostart, FDO), 5
 only on Windows (the real hook, the real registry hive).
 
 **What is measured where.** The e2e grid (real desktops in VMs, real keys)

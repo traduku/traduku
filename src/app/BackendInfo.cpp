@@ -1,5 +1,13 @@
 #include "BackendInfo.h"
 
+#include "app/AppFlavour.h"
+#include "app/PlatformBackends.h"
+#include "core/settings.h"
+#include "core/soundplayer.h"
+#include "interfaces/iautostart.h"
+
+#include <QCoreApplication>
+
 namespace lt {
 
 QString formatBackendInfo(const BackendReport &r)
@@ -66,6 +74,33 @@ QString formatBackendInfo(const BackendReport &r)
         add(QStringLiteral("reasoning"), r.reasoning);
     }
     return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
+}
+
+void fillCommonBackends(BackendReport &r, Settings *settings,
+                        QClipboard *qtClipboard)
+{
+    fillClipboardReport(r, qtClipboard);
+
+    r.reasoning = settings && settings->disableReasoning()
+        ? QStringLiteral("skipped (request options sent)")
+        : QStringLiteral("NOT disabled - the model may stream hidden reasoning");
+
+    if (settings) {
+        // Sound is the failure nobody can see: the translation finishes, nothing
+        // chirps, and "switched off", "no sound theme" and "no player installed"
+        // look identical from the outside. Naming the player that would run is
+        // the point - on ubuntu-gnome that is pw-play alone (measured: no
+        // paplay, no aplay), which is exactly what a guess gets wrong.
+        std::unique_ptr<SoundPlayer> probe(createDefaultSoundPlayer(settings));
+        const SoundReport rep = soundReport(*probe);   // one function, every shell
+        r.audio = rep.summary;
+        r.audioCues = rep.cues;
+    }
+
+    // "Does it come back at login?", and who decided: the package
+    // (/etc/xdg/autostart), the user (~/.config/autostart) or a Run value.
+    r.autostart = createDefaultAutostart(QCoreApplication::applicationFilePath())
+                      ->diagnostic();
 }
 
 } // namespace lt
