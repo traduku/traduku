@@ -52,9 +52,6 @@ Settings::Settings(const QString &filePath, QObject *parent)
     : QObject(parent)
     , m_path(filePath)
 {
-    // Snapshot BEFORE QSettings touches the disk (its first sync() creates
-    // an empty file): the app uses this for first-run detection.
-    m_existed = QFileInfo::exists(filePath);
     reload();
 }
 
@@ -162,15 +159,9 @@ void Settings::migrateLegacySoundSwitch()
     m_values.insert(master, QStringLiteral("true"));
 }
 
-bool Settings::configFileExists() const
-{
-    return m_existed;
-}
-
 bool Settings::save()
 {
     QDir().mkpath(QFileInfo(m_path).absolutePath());
-    m_existed = true;
     QByteArray out;
     out += '[';
     out += Section;
@@ -369,18 +360,6 @@ QString Settings::globalShortcut() const
     return value("GlobalShortcut", QStringLiteral("Ctrl+Alt+C")).toString();
 }
 LT_DEFINE_SETTER(setGlobalShortcut, globalShortcut, const QString &, "GlobalShortcut")
-
-bool Settings::useInputCapture() const
-{
-    return value("UseInputCapture", false).toBool();
-}
-LT_DEFINE_SETTER(setUseInputCapture, useInputCapture, bool, "UseInputCapture")
-
-bool Settings::portalKnownBroken() const
-{
-    return value("PortalKnownBroken", false).toBool();
-}
-LT_DEFINE_SETTER(setPortalKnownBroken, portalKnownBroken, bool, "PortalKnownBroken")
 
 bool Settings::firstRunDone() const
 {

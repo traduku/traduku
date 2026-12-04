@@ -22,9 +22,9 @@ class Settings;
  * QSystemTrayIcon falls back to Qt's generic unix tray (QDBusTrayIcon +
  * StatusNotifierItemAdaptor inside libQt6Gui), which this project measured
  * rendering its icon and menu on GNOME 50.1 (Ubuntu's appindicator extension)
- * and which is present in the distro Qt builds from 6.4 to 6.10. The
- * comparison that decided this is tools/spike/tray-spike.cpp, and the SNI
- * client it produced stays there as the documented fallback.
+ * and which is present in the distro Qt builds from 6.4 to 6.10. A hand-rolled
+ * StatusNotifierItem client was written and measured against it; Qt's won, and
+ * the client is the documented fallback (it lives in the pre-0.4 tree).
  *
  * Behaviour is a deliberate copy of KdeTray, which stays in the tree until the
  * Qt tray is verified in a live KDE session (ROADMAP.md §2):

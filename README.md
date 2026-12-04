@@ -127,7 +127,6 @@ Windows), plain INI under `[General]`. Override order, highest first:
 | `DisableReasoning` | `true` | ask the model to skip its hidden reasoning channel |
 | `ReasoningOffOptions` | vLLM + OpenAI preset | JSON merged when that switch is on |
 | `ExtraOptions` | *(empty)* | JSON object merged into the request body last |
-| `UseInputCapture` · `PortalKnownBroken` | `false` · `false` | Wayland InputCapture opt-in / portal known-broken escape |
 
 Reasoning models answer the same prompt several times slower because they first
 emit a private chain of thought that gets discarded. The default
@@ -166,7 +165,7 @@ artifact.
 
 **Build deps:** Qt 6.4+ (Core Gui Widgets Network Test Core5Compat DBus,
 Multimedia on Windows), CMake ≥ 3.21, C++17. The KDE shell adds KF6
-(Notifications, GlobalAccel, DBusAddons, Config, I18n); the X11 layer adds
+(Notifications, GlobalAccel, DBusAddons, Config); the X11 layer adds
 Xlib/XInput/XRecord (`x11`, `xtst`, `xi` dev packages). Both layers are
 switchable (`-DLT_BUILD_KDE=OFF`, `-DLT_BUILD_X11=OFF`); the GNOME shell links
 no KF6 at all, which is checked by `ldd` in the grid, not by a promise.

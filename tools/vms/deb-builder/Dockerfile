@@ -18,7 +18,7 @@ RUN apt-get update -qq \
       build-essential cmake ninja-build pkg-config debhelper dpkg-dev \
       extra-cmake-modules \
       qt6-base-dev qt6-multimedia-dev libqt6core5compat6-dev \
-      libkf6coreaddons-dev libkf6i18n-dev libkf6statusnotifieritem-dev \
+      libkf6coreaddons-dev libkf6statusnotifieritem-dev \
       libkf6notifications-dev libkf6globalaccel-dev libkf6dbusaddons-dev \
       libx11-dev libxi-dev libxtst-dev \
       # An X server for the clipboard integration tests. They are not

@@ -87,16 +87,6 @@ private slots:
                  QString("en"));   // unsupported locale -> neutral English
     }
 
-    void configFileExistsReflectsDisk()
-    {
-        const QString fresh = m_dir.path() + QStringLiteral("/fresh.ini");
-        QFile::remove(fresh);
-        Settings s(fresh);
-        QCOMPARE(s.configFileExists(), false);
-        s.save();
-        QCOMPARE(s.configFileExists(), true);
-    }
-
     // The two cues of a translation are two decisions. One checkbox for both
     // is what the Windows hand walk asked to split (ROADMAP.md §7.8,
     // 2026-11-09): a user who wants to hear the answer arrive and not hear

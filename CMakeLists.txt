@@ -56,7 +56,6 @@ if(WIN32 AND LT_BUILD_KDE)
         "LT_BUILD_KDE=ON on Windows: KNotification and KGlobalAccel have no "
         "KDE session to talk to here (ROADMAP.md §7.2).")
 endif()
-option(LT_BUILD_SPIKES "Build the tools/spike Stage 0 diagnostics (manual tools, not tests)" ON)
 
 # Which DE shell the `traduku` executable is (ROADMAP.md §2). One binary
 # name, one shell per build: two targets both called `traduku` would fail
@@ -102,17 +101,6 @@ endif()
 
 add_subdirectory(src)
 add_subdirectory(tests)
-# The spikes answer "which backend can actually work on this compositor" -
-# evdev, wl-clipboard, SNI over the session bus. Windows asks none of those
-# questions, and building a tool that advertises an ability the OS does not
-# have is how diagnostics start lying, so they are configured on Linux only
-# (and said out loud, rather than silently missing from the build).
-if(LT_BUILD_SPIKES AND NOT WIN32)
-    add_subdirectory(tools/spike)
-elseif(LT_BUILD_SPIKES)
-    message(STATUS "Traduku spikes: not built on Windows (they probe "
-                   "/dev/input, wl-clipboard and the SNI bus)")
-endif()
 
 # ---- install rules (used by the distro packages) --------------------------
 # The binary, its .desktop and notification data are installed by the shell
