@@ -3,24 +3,23 @@
 Clipboard translator for Linux & Windows, powered by any OpenAI-compatible LLM
 endpoint (Ollama, llama.cpp, vLLM, LM Studio, OpenAI, OpenRouter, etc).
 
-Select text, press **Ctrl+C twice** — get a translation in a pop-up window and the clipboard.
+Select text, press **Ctrl+C+C** — get a translation in a pop-up window and the clipboard.
 
 ## Features
 
 - confidential and unlimited (when using a local AI)
 - runs on **Linux** (Arch/Debian/Ubuntu, X11/Wayland, KDE/GNOME) and **Windows**.
-- Call translation with double `Ctrl+C` (one gesture on every desktop).
+- Call translation with `Ctrl+C+C` (or `Ctrl+C` twice) - one gesture on every desktop.
 - Two-panes window that streams and re-translates as you edit.
 - Long texts are split into chunks by paragraphs and translated in parallel.
 - Sound notifications for start / finish / failure
 - Many destination languages, the default destination == your locale.
 - Plain INI config
-- Tray icon (translates clipboard on left mouse click, menu on the right click
+- Tray icon (translates clipboard on left mouse click, menu on the right click)
 - Tray menu (translate now, destination language, launch on login, settings, quit)
 - autostart
 - Console modes that work headless, over ssh, with no display:
-  `--translate`, `--selftest`, `--backend-info`, `--autostart`,
-  `--notify-test`.
+  `--translate`, `--selftest`, `--backend-info`, `--autostart`, `--notify-test`.
 
 ## Install
 
@@ -65,8 +64,7 @@ Double-clicking `traduku.exe` starts the tray app — by design no window appear
 
 ## Native tools used in different OS
 
-One Linux binary for both desktops — the shell below "GNOME" is its historical
-name; every row works on Plasma as it does on GNOME.
+One Linux binary works on KDE and GNOME.
 
 | | Linux (X11 / Wayland) | Windows 10/11 |
 |---|---|---|
@@ -84,6 +82,9 @@ Consequences for Linux:
     - solved as a `uaccess` udev rule - an ACL for Traduku (gone when the session ends).
     - check with `getfacl /dev/input/eventN` (expect `user:<you>:rw-`); the annotated rule is
   [`packaging/udev/70-traduku-uaccess.rules`](packaging/udev/70-traduku-uaccess.rules),
+    - with neither an ACL nor an X server there is no global-shortcut fallback
+      (the KDE shell's `Ctrl+Alt+C` is gone with the shell), so the app refuses
+      to start rather than run deaf;
 3. The tray icon is drawn by a StatusNotifier host:
     - Plasma and Ubuntu ship one
     - Plain GNOME needs the `appindicator` shell extension enabled.
@@ -142,6 +143,9 @@ Environment variables (for testing reasons):
 - `TRADUKU_CONFIG` (config file)
 - `TRADUKU_CLIPBOARD` (`wl|x11|qt`);
 - `TRADUKU_TRAY` (`qt|none`).
+- `TRADUKU_RECORD_HELPER` (path to the `traduku-record-keys` helper binary)
+- `TRADUKU_DEBUG_KEYS` (log every key the X RECORD listener sees — a key
+  logger, so it is off unless you set it)
 
 ## Architecture
 
@@ -158,9 +162,7 @@ ctest --test-dir build --output-on-failure
 
 `make help` lists the wrapper targets: `build`, `test`, `selftest`, `install`
 (host), `x11test`, `guest`, `e2e`, `cycle` (the VM grid), `up`/`down`/
-`scratch`/`reset`/`ssh`/`shot` (the test guest). They are aliases — Ninja owns
-code, content hashes own packages, so a target cannot go green on a stale
-artifact.
+`scratch`/`reset`/`ssh`/`shot` (the test guest).
 
 **Build deps:** Qt 6.4+ (Core Gui Widgets Network Test Core5Compat DBus,
 Multimedia on Windows), CMake ≥ 3.21, C++17. The Linux shell adds
@@ -176,31 +178,7 @@ cmake --build build-win && ctest --test-dir build-win
 packaging/windows/build-portable.sh
 ```
 
-Qt 6.8.3 win64_mingw + MinGW 13.1. No PkgConfig, no X11, no
-KF6 — those layers are excluded by platform, and CMake says so rather than
-pretending they were not asked for. The suite size differs per OS by design:
-40 test rows build on Linux, 39 on Windows, plus 10 shell gates — 50 on Linux,
-49 on Windows (`ctest -N` prints the list); 7 rows exist only on Linux (X11, evdev, XDG autostart, FDO), 5
-only on Windows (the real hook, the real registry hive).
-
-**What is measured where.** The e2e grid (real desktops in VMs, real keys)
-last ran end to end on the 0.3.0 packages. The 0.5.0 Linux shell was built
-and measured on its target - Ubuntu 26.04.1, GNOME, Wayland: 50/50 ctest
-offscreen, 50/50 over Xvfb with `TRADUKU_REQUIRE_X11=1`, `--selftest --live`
-incl. a real translation, installed by `install.sh` and walked by hand
-(gesture, streaming window, sounds, tray) - but not on the VM grid, and no
-Arch package has been built for it yet. The Windows shell
-was walked by hand on a live Windows 11 desktop — the checklist, the findings
-it produced and the fixes pinned against them are ROADMAP.md §7.7–§7.8.
-
-Tests are per module and test-first: unit tests with no sockets, integration
-tests against an in-process fragmented mock SSE server, offscreen UI tests, a
-real-X gate (`make x11test` runs the same suites against Xvfb so the X
-clipboard and key monitor cannot go green without an X server), per-VM e2e runs
-that install the actual package and press real keys
-(`make e2e VM=ubuntu-gnome`), and `traduku --selftest [--live]` for users.
-
-Mock LLM Server:
+**Mock LLM Server:**
 
 ```sh
 ./tools/mock-openai.py 8931 &                # streaming OpenAI-compatible mock
@@ -215,8 +193,7 @@ traduku --config /tmp/mock.ini --translate --text "Hello"
 ```
 
 The mock answers as SSE deltas, so this exercises the streaming path, the
-prompt and the language name without a model (verified against the packaged
-`traduku.exe`).
+prompt and the language name without a model.
 
 ## Troubleshooting
 
@@ -227,10 +204,7 @@ prompt and the language name without a model (verified against the packaged
   traduku --backend-info` prints the chosen reader or the reason X refused.
 - **Double Ctrl+C does nothing** — `--backend-info` names the listener it
   picked, and the journal line `traduku: ... key listener active` shows it
-  started. For evdev, check the ACL (`getfacl /dev/input/eventN`). With no
-  observer available the Plasma fallback engages and its shortcut appears in
-  the tray tooltip; on GNOME and Windows there is no fallback, so
-  `--backend-info` is the whole answer.
+  started. For evdev (Debian/Ubuntu), check the ACL (`getfacl /dev/input/eventN`) is installed.
 - **No sounds** — a sound file and *some* player must exist; `--backend-info`
   prints `audio: <profile>: <player>` plus one line per cue, and a cue switched
   off answers `audio <cue>: off (SoundsOnStart=false)` rather than a path.
