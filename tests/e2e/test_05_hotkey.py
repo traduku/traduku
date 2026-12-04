@@ -1,17 +1,16 @@
 """E2E-5: the double-press translation hotkey fires (Wayland session).
 
-On native Wayland global key observation is forbidden — the app knows this
-and registers a global shortcut via KGlobalAccel (default Ctrl+Alt+C);
-the pair detection reuses the same DoublePressDetector as the passive
-Ctrl+C+C gesture. QMP injects SCANCODES (physical keys), so the test
-verifies layout-independence the way the code promises: with the ru
-layout active, the same physical key presses must fire.
+The gesture is the literal Ctrl+C twice, observed at the kernel input layer
+(evdev, the ACL from the packaged udev rule) on Wayland and by the passive X
+listener on X11 sessions. QMP injects SCANCODES (physical keys), so the test
+verifies layout-independence the way the code promises: with the ru layout
+active, the same physical key presses must fire.
 
-The single-press passivity check is done on Ctrl+Alt+C: one press must do
-nothing (a plain global shortcut would fire immediately).
+The single-press passivity check is the product promise itself: one Ctrl+C -
+a normal copy - must do nothing (only the PAIR translates).
 
-(Passive Ctrl+C+C on X11/XWayland-focus is the same detector; exercised
-in the debian-kde X11 job — see ROADMAP.md §6 matrix.)
+(The old KGlobalAccel Ctrl+Alt+C fallback is deleted with the KDE shell - the
+passive listener sees the literal pair on every desktop in the grid.)
 """
 import time
 
@@ -25,7 +24,7 @@ RU_SEED = "ru layout text 67890"
 # The physical key the russian leg cares about is the one the gesture's letter
 # sits on; the leg itself no longer sniffs keysyms (see conftest.select_layout:
 # on Wayland the injected keys are send-events, invisible to X RECORD).
-def _gesture(vm, seq="ctrl alt c;250;ctrl alt c"):
+def _gesture(vm, seq="ctrl c;250;ctrl c"):
     vm.keyseq(seq)
 
 
@@ -73,7 +72,7 @@ def test_double_press_hotkey_layouts(env):
     # and wrongly accusing - if the seed never got there.
     ok, seen = clip_until(vm, SEED)
     assert ok, f"the seed never reached the DE clipboard: {seen!r}"
-    vm.keyseq("ctrl alt c")
+    vm.keyseq("ctrl c")
     time.sleep(1.5)
     assert _clip(vm).strip() == SEED, "single press fired (must be a PAIR)"
 

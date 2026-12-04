@@ -8,6 +8,7 @@
 // (win32), autostart is a Run value, and the cues are the system .wav files.
 
 #include "app/PlatformBackends.h"
+#include "app/BackendInfo.h"
 #include "app/SingleInstance.h"
 
 #include "platform/win/WinClipboardPolicy.h"
@@ -36,11 +37,26 @@ std::unique_ptr<IClipboard> createDefaultClipboard(QClipboard *qtClipboard)
     return std::make_unique<QtClipboard>(qtClipboard);
 }
 
+void fillClipboardReport(BackendReport &r, QClipboard *qtClipboard)
+{
+    auto cb = createDefaultClipboard(qtClipboard);
+    r.clipboard = cb->backendName();
+    r.clipboardHint = cb->diagnostic();
+    if (r.clipboardHint.isEmpty()) {
+        // The one knob this OS cannot honour, said out loud rather than
+        // ignored: a debugging handle that changes nothing looks like a
+        // clipboard that works.
+        r.clipboardHint = windowsClipboardProblem(
+            qEnvironmentVariable("TRADUKU_CLIPBOARD"));
+    }
+}
+
 std::unique_ptr<IAutostart> createDefaultAutostart(const QString &exePath)
 {
-    // The machine-wide key is passed as a foreign location: it starts the app
-    // too, and an off-switch that cannot see it reports "off" while the app
-    // keeps coming back (the XdgAutostart lesson, in a different hive).
+    // The machine-wide key is passed for reporting, not for writing: it starts
+    // the app too, and a state reader that cannot see it reports "off" while the
+    // app keeps coming back (the XdgAutostart lesson, in a different hive). The
+    // write side stays in HKCU, which is the only hive a user may edit.
     return std::make_unique<WinAutostart>(exePath, autostartRunKey(),
                                          QList<RunKey>{machineRunKey()},
                                          registryStoreFactory());

@@ -607,9 +607,6 @@ print(s);
     def double_ctrl_c(self):
         self.keyseq("ctrl c;200;ctrl c")
 
-    def double_ctrl_alt_c(self):
-        self.keyseq("ctrl alt c;200;ctrl alt c")
-
     # ---- framebuffer (QMP screendump: compositor independent) ----
     def shot(self, name):
         self.shots.mkdir(parents=True, exist_ok=True)

@@ -5,7 +5,7 @@
     client (libQt6Gui: QDBusTrayIcon + StatusNotifierItemAdaptor), present from
     Qt 6.4 through 6.10 in the distro builds we target. It renders and its menu
     works on GNOME 50.1 and in Plasma, so a hand-rolled SNI client is not
-    needed - see tools/spike/tray-spike.cpp for the comparison that decided it.
+    needed - it was written, measured against Qt's, and lost.
 
     The menu and the click semantics reproduce the KDE tray the operator used
     for a year - left click translates, right click opens the app menu - and
@@ -351,8 +351,9 @@ private slots:
         // Measured: our process does not resolve the desktop's icon theme
         // (QIcon::hasThemeIcon() was false on this GNOME box), and Traduku is
         // not installed, so no theme knows its name. A null icon means the
-        // host paints the "..." placeholder, which is what the Qt-tray spike
-        // looked like - so a real pixmap is a requirement, not cosmetics.
+        // host paints the "..." placeholder, which is what a missing icon
+        // looks like on a real panel - so a real pixmap is a requirement, not
+        // cosmetics.
         Settings s(path());
         FakeAutostart autostart;
         QtTray tray(&s, &autostart);

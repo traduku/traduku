@@ -20,16 +20,17 @@ namespace lt {
 
 QString prettyShellName(const QString &shell)
 {
-    // A name the user reads in --help and `--version`. "windows" falling
-    // through to "KDE Plasma" would be the sort of small lie that makes every
-    // other line of the report suspect.
+    // A name the user reads in --help and `--version`. A fallback that names a
+    // shell that does not exist would be the sort of small lie that makes
+    // every other line of the report suspect ("kde" fell through to
+    // "KDE Plasma" while the windows shell was being added).
     if (shell == QLatin1String("gnome")) {
-        return QStringLiteral("GNOME");
+        return QStringLiteral("GNOME");   // the Linux shell, historical id
     }
     if (shell == QLatin1String("windows")) {
         return QStringLiteral("Windows");
     }
-    return QStringLiteral("KDE Plasma");
+    return shell;   // echo an unknown id rather than rename it
 }
 
 namespace {

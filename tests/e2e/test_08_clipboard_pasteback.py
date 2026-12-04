@@ -24,7 +24,7 @@ def test_translation_written_back_to_clipboard(env):
     assert ok, ("no foreign window took the focus; the helper said: " + str(why))
     # KGA pair on Wayland; on the X11 session the same key sequence reaches the
     # app's passive X RECORD listener (test_05).
-    vm.double_ctrl_alt_c()
+    vm.double_ctrl_c()
     ok, got = clip_until(vm, "[MOCK -> ", timeout=25)
     assert got.strip().startswith("[MOCK -> ") and SEED in got, \
         f"clipboard was not replaced with the result: {got!r}"

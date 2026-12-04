@@ -34,6 +34,14 @@ class SoundPlayer;
 std::unique_ptr<IClipboard> createDefaultClipboard(QClipboard *qtClipboard);
 std::unique_ptr<IAutostart> createDefaultAutostart(const QString &exePath);
 
+struct BackendReport;
+
+/// The clipboard rows of `--backend-info`: the reader this OS picks, its own
+/// complaint, and the answer to a forced TRADUKU_CLIPBOARD when the reader has
+/// nothing to complain about. One function per OS because the knob this OS can
+/// honour is not the knob the other one can.
+void fillClipboardReport(BackendReport &r, QClipboard *qtClipboard);
+
 /// The cue player of this platform, already wired with the right file names,
 /// the right players and - the part that is easy to get wrong - the advice a
 /// user of this OS can actually act on.

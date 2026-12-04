@@ -17,6 +17,7 @@ endif()
 
 add_library(lt_app STATIC
     AppController.cpp SelfTest.cpp cli.cpp BackendInfo.cpp AppFlavour.cpp
+    ShellStartup.cpp
     SingleInstance.cpp TrayChoice.cpp TrayChoice.h
     ${LT_APP_PLATFORM_SOURCES})
 add_library(lt::app ALIAS lt_app)

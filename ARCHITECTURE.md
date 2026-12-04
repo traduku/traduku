@@ -12,44 +12,53 @@ rule of this codebase is at the bottom; read it first if you contribute.
 ```
 src/
   core/        pure business logic — Qt only. No KF6, no X11, no D-Bus.
-  interfaces/  abstract contracts (clipboard, hotkey, notifier, autostart)
+  interfaces/  abstract contracts (clipboard, hotkey, notifier, autostart,
+               instance token, tray)
   platform/    implementations behind the interfaces
-    qt/        QtClipboard (X11/Wayland-transparent), XdgAutostart
-    wl/        WlClipboard (portal + raw devices), ClipboardFactory
-    x11/       X11HotkeyBackend (libXI raw events)
-    kde/       KdeTray, KdeNotifier, KdeGlobalShortcut (KF6 shells)
+    qt/        QtClipboard, QtTray (SNI client), XdgAutostart, SessionInfo
+    wl/        WlClipboard (wl-paste/wl-copy), ClipboardFactory (the choice)
+    x11/       X11HotkeyBackend (XI2 raw + an X RECORD helper process), X11Clipboard
+    evdev/     EvdevHotkeyBackend (/dev/input, the Wayland gesture)
+    fdo/       FdoNotifier (freedesktop D-Bus)
+    win/       hook, clipboard policy, registry autostart, balloon notifier,
+               WMF sound, session facts, console
   ui/          Qt Widgets only: TranslatorWindow, SettingsDialog
-  app/         AppController (wiring), SelfTest
-    kde/       main() — the KDE composition root
-tests/
-  unit/        no sockets, no event loops where avoidable
-  integration/ real QTcpServer mocks on 127.0.0.1, QApplication wiring
-tools/         mock-openai.py — streaming dev endpoint
-packaging/     arch/ (PKGBUILD + mkrelease.sh), debian/ (debhelper 13)
+  app/         the composition root:
+               ShellStartup.cpp — the startup every shell runs (QPA, app
+               object, parser, settings file, CLI modes)
+               PlatformBackends.{h,cpp} + backends/ — the per-OS choices
+               AppController.cpp, BackendInfo.cpp, SelfTest.cpp, cli.cpp,
+               AppFlavour.cpp, SingleInstance.cpp, TrayChoice.cpp
+               gnome/ windows/ — main(): gesture + notifier + tray wiring
+               only, ~40 lines each
+  tests/       unit/ (no sockets), integration/ (in-process mock SSE),
+               cmake/ (gates: source-text rules the compiler cannot check),
+               e2e/ (real desktops in VMs)
+tools/         mock-openai.py — streaming dev endpoint; vms/ — the test grid
+packaging/     arch/ (PKGBUILD + mkrelease.sh), debian/ (debhelper 13),
+               windows/ (portable zip + MSI), udev/
 ```
 
 Layering is strict and one-directional:
 
 ```mermaid
 graph TD
-    app[app / app-kde] --> ui[ui]
+    app[app] --> ui[ui]
     app --> core[core]
     app --> platform_qt[platform/qt]
     app --> platform_wl[platform/wl]
     app --> platform_x11[platform/x11]
-    app --> platform_kde[platform/kde]
     app --> iface[interfaces]
     ui --> core
     platform_qt --> iface
     platform_wl --> iface
     platform_x11 --> iface
-    platform_kde --> iface
     iface --> core
 ```
 
 `core` must stay buildable and testable with Qt alone. If you find
-yourself writing `#include <KNotifications>` inside `core`, stop: that is
-the job of `platform/kde` via an interface.
+yourself writing `#include <X11/Xlib.h>` (or any KF6 header) inside `core`,
+stop: that is the job of `platform/...` via an interface.
 
 ## Data flow
 
@@ -90,20 +99,20 @@ sequenceDiagram
 Pure, clock-injected state machine: same key twice within the interval
 fires; the third and later presses in a burst are ignored. Every key
 transition releases the arm — the two presses must be *separate* taps.
-`ShortcutMonitor` (core) adapts a single-press global hotkey (KGlobalAccel,
-GNOME portals) into the same `doublePressed()` signal, so shells only ever
-wire one event.
+The single-press global-shortcut adapter (`ShortcutMonitor`, for the
+deleted KGlobalAccel fallback) is gone with it: every listener in the tree
+observes the literal pair.
 
 ### Settings (core)
 Plain INI (`[General]`, `Key=Value`), *not* KConfig — the user edits it in
-a text editor; KConfig's write-only format disqualifies it. `QSettings` is
-kept behind a `unique_ptr` so reload() replaces the instance (the IniFormat
-writer caches `[General]` per file). Every getter takes an explicit
-fallback (Qt 5.15's no-arg value() is deprecated). A `QFileSystemWatcher`
-hot-reloads external edits. The config path is
-`$XDG_CONFIG_HOME/traduku/config.ini`; `configFileExists()` snapshots the
-disk *before* any `QSettings` instance touches the file (Qt creates empty
-files lazily on sync).
+a text editor; KConfig's write-only format disqualifies it. The bytes are ours:
+`Settings` reads and writes the file itself (no `QSettings` instance, so no
+IniFormat cache to fight), every getter takes an explicit fallback, setters
+stage values and `save()` writes atomically. `reload()` re-reads the file and
+drops unsaved edits — `Settings` has no watcher of its own, the Linux shell adds a
+`QFileSystemWatcher` on the path and calls it, so "an external edit is picked
+up" is a shell behaviour, not a core promise. The config path is
+`$TRADUKU_CONFIG` → `--config` → `$XDG_CONFIG_HOME/traduku/config.ini`.
 
 ### SseParser (core)
 Incremental `data:`-line parser. Handles: partial lines, UTF-8 sequences
@@ -159,42 +168,67 @@ committed, the tail chunks continue through the normal chunk pool
 (starting exactly where the model stopped). Chunk requests keep their
 trailing separator (the prompt asks for a verbatim tail).
 
-### Clipboard (platform/qt + wl)
-X11: plain `QClipboard`. Wayland: `WlClipboard` prefers the
-`org.kde.KClipboard` D-Bus (KDE-specific, with MIME type) and falls back
-to wlr-clipboard / virtual-keyboard *raw* `wl_data_device` handling —
-type negotiation matters: on `text/html` the KDE daemon serialises a
-*rich* document as **windows-1251 quoted-printable** (`=D0=9F…`), and
-ignoring the offered MIME type gets you `text/plain;charset=utf-8`,
-which the sending side encodes as *literal* `\uXXXX` C escapes. That is
-the "Korean garble" bug: read the offered type, honour its charset
-(Windows-1251 explicitly, `QTextCodec::codecForName` in
-`Qt6::Core5Compat`), decode quoted-printable when it looks encoded, and
-as a final safety net `core/unicodeescapes` decodes `\uXXXX` runs —
-*only* when the text is predominantly escapes, so translations that
-legitimately quote JSON survive.
+### Clipboard (platform/wl + x11 + qt)
+`ClipboardFactory::chooseClipboard()` decides once per session:
+`WlClipboard` (the `wl-paste`/`wl-copy` tools) on a Wayland session, then
+`X11Clipboard` when an X server is reachable (including the XWayland whose
+`DISPLAY`/`XAUTHORITY` a background process is not given — they are read out of
+`/proc`), then plain `QClipboard`. Qt's clipboard cannot be used from a
+background Wayland client (measured: it returns nothing), which is why the tool
+reader exists at all.
 
-### Hotkeys (platform/x11 + kde)
-X11: `XRecord`/XI2 raw key events (a grab would swallow the user's
-Ctrl+C). KDE: KGlobalAccel registered once (unique D-Bus service!),
-re-applied on `parallelEventsParsed` (KDE resets shortcuts at session
-start). The X11 backend is a thin event source; the double-press logic
-lives in core.
+Type negotiation matters: on `text/html` a KDE sender serialises a *rich*
+document as **windows-1251 quoted-printable** (`=D0=9F…`), and ignoring the
+offered MIME type gets you `text/plain;charset=utf-8` encoded as *literal*
+`\uXXXX` C escapes. That is the "Korean garble" bug: read the offered type
+(`pickBestType`), honour its charset (`decodeWithCharset`, `QTextCodec` in
+`Qt6::Core5Compat`), and keep an untyped `wl-paste` at the end of the list — an
+offer list is another program's claim about itself, the bytes are the fact. As a
+final safety net `core/unicodeescapes` decodes `\uXXXX` runs *only* when the text
+is predominantly escapes, so translations that legitimately quote JSON survive.
 
-### Sounds (core + platform/kde)
-`SoundPlayer` (QMediaPlayer) for the app's own cues; start/finish/error
-also fire KNotification events (`Translating`/`Translated`/
-`TranslationFailed`) declared in `traduku.notifyrc`, so users remap them
-to *system* sounds in KDE System Settings.
+### Hotkeys (platform/x11 + evdev + win)
+Linux: `EvdevHotkeyBackend` reads `/dev/input/event*` — the only channel that
+sees the literal Ctrl+C+C on Wayland (both GNOME and Plasma), which needs the
+packaged udev `uaccess` ACL; the X11/XWayland listener (XI2 raw, with an
+`XRecord` helper process where raw events are not generated — a grab would
+swallow the user's Ctrl+C) is the fallback for boxes whose devices carry no
+ACL. Windows: a `WH_KEYBOARD_LL` hook. There is no global-shortcut fallback:
+the KGlobalAccel `Ctrl+Alt+C` one is deleted (Tier 3) because the passive
+listeners cover every desktop in the grid. Every backend is a thin event
+source; the double-press logic lives in `core`.
 
-### Shell (app/kde)
-`QApplication` (not KApplication — KAboutData needs the display name set
-*first*, the KDE brand path is set on KAboutData directly).
-`KDBusService(Unique)` guards the tray — plain QSharedMemory guards
-"exit fast" *after* the tray is shown, which reads as blinking on
-autostart. The first run opens Settings, asks about autostart
-(XDG autostart: `~/.config/autostart/traduku.desktop`, works on any DE
-unlike systemd/KDE-only mechanisms), and explains itself.
+### Sounds (core + per-OS profile)
+`SoundPlayer` resolves the three cues (start / finish / failure) and plays them
+through a detached `pw-play`/`paplay`/`aplay` on Linux, or `QMediaPlayer` (WMF)
+over the `%WINDIR%\Media` files on Windows — the only place the tree links Qt
+Multimedia. It is core, not shell: on Plasma the cues sound exactly as they do
+on GNOME. The old KNotification event-sound remapping (`traduku.notifyrc`,
+KDE System Settings) is deleted with the KDE shell — nothing in the tree ever
+fired those events, the sounds users heard always came from this player.
+Playback is best-effort; `--backend-info` names the player and every
+cue, because "switched off", "no theme" and "no player" are invisible otherwise.
+
+### Shell (app/, two main()s)
+One startup, two shells: Linux (app/gnome — the historical name of the one
+shell that runs on GNOME *and* Plasma, no KF6) and Windows.
+`runShellStartup()` (app/ShellStartup.cpp) does the
+headless QPA, the app object, `configureApplication`, the parser, the settings
+file and every CLI mode; a shell passes hooks for what is its own (`beforeApp`:
+the Windows console attach, stderr handler and plugin probe; `displayRefusal`:
+the modal a double-click has to show; `notifyTest`; `collectBackends`). What is
+left in `main()` is the tray-mode wiring — which gesture backend, which
+notifier, which tray, in which order — and the first-run behaviour.
+
+The KDE shell is deleted (Tier 3): everything it added — KDBusService(Unique),
+KNotification, KGlobalAccel — has a non-KF6 equivalent in the shared
+composition (`SingleInstance`, `FdoNotifier`, the passive listeners), and
+the Qt tray matched KdeTray entry for entry in a live Plasma session. Both
+Linux shells guard the single instance with `SingleInstance` (a D-Bus name),
+like Windows guards it with a named pipe. First run greets; it asks about
+autostart on Windows only — the Linux package installs
+`/etc/xdg/autostart/traduku.desktop` on GNOME and Plasma alike, so the
+question there has an answer the user cannot change.
 
 ## UI
 
@@ -228,8 +262,24 @@ production code; refactors without a failing test are not accepted.
 - QTest caveat: Latin test data (offscreen test runs mangle Cyrillic).
 - `--selftest`: 16+ checks over real classes (core + UI), runs headless;
   `--selftest --live` is the install smoke with the mock.
+- `tests/cmake/`: gates — rules a compiler cannot check and a unit test cannot
+  see, each one added after the bug it refuses (a UTF-8 byte sequence inside a
+  `QStringLiteral`, an ignored `packaging/` file, versions drifting apart, a
+  shell that re-implements the startup).
 
-`ctest` is the gate: all 20 suites green before any commit.
+`ctest` is the gate: every row green before any commit. The count differs per
+OS by design (the X11/evdev/XDG/FDO rows do not exist on Windows and the hook/
+registry rows do not exist on Linux) — `ctest -N` is the truth.
+
+## Diagnostics
+
+`--backend-info` is the support tool, and it runs headless. `fillCommonBackends()` fills
+clipboard, clipboard hint, reasoning, the three sound cues and autostart, and
+`fillClipboardReport()` is the one place a forced `TRADUKU_CLIPBOARD` is
+answered; a shell adds session, desktop, gesture, notifier and tray. The gate
+`tests/cmake/test_shell_startup_shared.sh` refuses a shell that re-derives any
+of the common rows beside it — three copies is how one shell ended up printing
+one sound cue and staying quiet about the other two.
 
 ## Packaging
 

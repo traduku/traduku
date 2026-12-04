@@ -27,13 +27,11 @@ def test_app_captures_de_clipboard(env):
 
     ok, why = vm.focus_fresh_term()
     assert ok, ("no foreign window took the focus; the helper said: " + str(why))
-    # Gesture: the DE global-shortcut pair (KGlobalAccel). The XI2 passive
-    # Ctrl+C+C path is structurally dead on KDE/Wayland: KWin injects keys
-    # into XWayland per focused window, XI2 RAW events are never generated
-    # (verified: xinput --root sees 0 RAWKEY even for xdotool/XTEST keys).
-    # On the X11 session the passive listener is the X RECORD helper, which
-    # test_05 exercises.
-    vm.double_ctrl_alt_c()
+    # Gesture: the pair the app listens for. On Wayland the listener is
+    # evdev (kernel input), which sees the QMP-injected keys whatever the
+    # focus is; on X11 sessions it is the X listener (test_05 exercises the
+    # detection itself).
+    vm.double_ctrl_c()
     # Must be the RESULT (mock echo), not the untouched seed: asserting only
     # SEED passes vacuously when the gesture never fires (observed).
     ok, got = clip_until(vm, "MOCK", timeout=25)

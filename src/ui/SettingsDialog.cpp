@@ -105,12 +105,6 @@ SettingsDialog::SettingsDialog(Settings *settings, QWidget *parent)
     par->setRange(1, 8);
     form->addRow(QStringLiteral("Parallel chunk requests:"), par);
 
-    m_globalShortcut = new QLineEdit(this);
-    m_globalShortcut->setObjectName(QStringLiteral("m_globalShortcut"));
-    m_globalShortcut->setPlaceholderText(QStringLiteral("Ctrl+Alt+C"));
-    form->addRow(QStringLiteral("Global shortcut (fallback, press twice):"),
-                 m_globalShortcut);
-
     auto *test = new QPushButton(QStringLiteral("Test API"), this);
     test->setObjectName(QStringLiteral("m_testApi"));
     m_testResult = new QLabel(this);
@@ -159,7 +153,6 @@ void SettingsDialog::load()
         ->setValue(m_settings->maxWholeTextChars());
     findChild<QSpinBox *>(QStringLiteral("m_maxParallel"))
         ->setValue(m_settings->maxParallel());
-    m_globalShortcut->setText(m_settings->globalShortcut());
 }
 
 void SettingsDialog::accept()
@@ -189,7 +182,6 @@ void SettingsDialog::accept()
         findChild<QSpinBox *>(QStringLiteral("m_maxWholeText"))->value());
     m_settings->setMaxParallel(
         findChild<QSpinBox *>(QStringLiteral("m_maxParallel"))->value());
-    m_settings->setGlobalShortcut(m_globalShortcut->text().trimmed());
     m_settings->save();
     QDialog::accept();
 }
@@ -211,7 +203,6 @@ void SettingsDialog::restoreDefaults()
     findChild<QDoubleSpinBox *>(QStringLiteral("m_autoTranslateDelay"))->setValue(0.6);
     findChild<QSpinBox *>(QStringLiteral("m_maxWholeText"))->setValue(6000);
     findChild<QSpinBox *>(QStringLiteral("m_maxParallel"))->setValue(4);
-    m_globalShortcut->setText(QStringLiteral("Ctrl+Alt+C"));
 }
 
 void SettingsDialog::testApi()

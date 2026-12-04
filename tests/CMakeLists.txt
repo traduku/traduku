@@ -78,10 +78,7 @@ lt_add_test(tst_translatorwindow SOURCES unit/tst_translatorwindow.cpp
 lt_add_test(tst_settingsdialog SOURCES unit/tst_settingsdialog.cpp
     LIBS lt::ui Qt6::Widgets)
 
-# M9: shortcut monitor (core glue) + X11 hotkey backend pipeline
-lt_add_test(tst_shortcutmonitor SOURCES unit/tst_shortcutmonitor.cpp
-    LIBS lt::core Qt6::Widgets)
-target_include_directories(tst_shortcutmonitor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+# X11 hotkey backend pipeline (the gesture fallback of the Linux shell)
 if(LT_BUILD_X11)
     lt_add_test(tst_x11hotkey SOURCES integration/tst_x11hotkey.cpp
         LIBS lt::platform_x11)
@@ -142,11 +139,9 @@ lt_add_test(tst_qttray SOURCES unit/tst_qttray.cpp
     LIBS lt::platform_qt lt::core Qt6::Widgets Qt6::DBus)
 target_include_directories(tst_qttray PRIVATE ${CMAKE_SOURCE_DIR}/src)
 
-# Stage 6b: the KDE and Qt trays must stay interchangeable until KdeTray is
-# deleted - same interface, same menu, same intents. Links KF6, so it is
-# configured only when the KDE layer is.
+# The menu contract the KDE tray (deleted) established, pinned on the Qt one -
+# the same interface, the same menu, the same intents.
 if(TARGET lt::platform_qt)
-    # The menu contract the KDE tray established, pinned on the Qt one.
     lt_add_test(tst_trayparity SOURCES unit/tst_trayparity.cpp
         LIBS lt::platform_qt lt::core Qt6::Widgets Qt6::DBus)
     target_include_directories(tst_trayparity PRIVATE ${CMAKE_SOURCE_DIR}/src)
@@ -177,13 +172,8 @@ endif()
 # up as BAD_COMMAND rather than as a decision.
 #
 # The switch itself is a build-time guarantee: a typo must fail at configure.
-# Which LT_SHELL values exist, and how to find a compiler, are facts the script
-# cannot guess from the source tree.
-if(WIN32)
-    set(_traduku_test_shell windows)
-else()
-    set(_traduku_test_shell gnome)
-endif()
+# How to find a compiler is a machine fact (CMAKE_PREFIX_PATH for Qt, PATH for
+# MinGW), so the configure arguments come from this build, not from the script.
 get_filename_component(_bash_dir "${BASH_PROGRAM}" DIRECTORY)
 # The packaging gate asks git which ignore rule matched, so git has to be
 # findable by name - the same reason bash is named explicitly: a gate that
@@ -217,7 +207,7 @@ endif()
 add_test(NAME cmake_lt_tray_option
          COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_lt_tray_option.sh
                  ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/cmake-scratch
-                 ${_traduku_test_shell} ${_tray_test_cmake_args})
+                 ${_tray_test_cmake_args})
 
 add_test(NAME versions_agree
          COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_versions_agree.sh
@@ -258,13 +248,22 @@ set_tests_properties(packaging_tracked PROPERTIES TIMEOUT 120
 set_tests_properties(cmake_lt_tray_option PROPERTIES TIMEOUT 300
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
 
-# Every shell that builds a tray must connect the tray's language pick; three
+# Every shell that builds a tray must connect the tray's language pick; the
 # main.cpp files, no compiler check between them, and the gap was found by a
 # person clicking the menu (see the script's header).
 add_test(NAME tray_language_wiring
          COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_tray_language_wiring.sh
                  ${CMAKE_SOURCE_DIR})
 set_tests_properties(tray_language_wiring PROPERTIES TIMEOUT 120
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
+
+# The startup sequence and the common --backend-info rows exist once; the
+# shell main.cpp files, no compiler check between them, and the drift is on
+# record (KDE lost the headless branch, one shell printed one sound cue).
+add_test(NAME shell_startup_shared
+         COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_shell_startup_shared.sh
+                 ${CMAKE_SOURCE_DIR})
+set_tests_properties(shell_startup_shared PROPERTIES TIMEOUT 120
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
 
 # The 0.4.0 Windows release shipped an archive that no Windows user could open:
@@ -357,8 +356,8 @@ endif()
 # W2 (ROADMAP.md §7.2): the Windows layer.
 #
 # The suites below run on every platform on purpose. Each of them tests a
-# *decision* - which VK codes make a gesture, who owns a Run value, when a
-# balloon counts as delivered, what advice a mute machine gets - and a decision
+# *decision* - which VK codes make a gesture, what a Run value has to hold, when
+# a balloon counts as delivered, what advice a mute machine gets - and a decision
 # that can only be executed on one OS is only ever tested on that one OS. Only
 # the last two rows ask the machine anything, and those are Windows rows.
 # ---------------------------------------------------------------------------

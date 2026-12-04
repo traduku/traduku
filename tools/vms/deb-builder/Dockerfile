@@ -1,4 +1,4 @@
-# traduku-deb-builder - trixie toolchain + Qt6/KF6 dev set for the .deb
+# traduku-deb-builder - trixie toolchain + Qt6 dev set for the .deb
 # gate in tools/vms/vm-install.sh. Baked once; rebuilds then never touch
 # the network (apt stalls used to hang dpkg-buildpackage runs).
 #   docker build -t traduku-deb-builder:trixie tools/vms/deb-builder
@@ -16,10 +16,7 @@ RUN apt-get update -qq \
     && apt-get install -y -qq --no-install-recommends \
       -o Acquire::Retries=5 -o Acquire::http::Timeout=15 \
       build-essential cmake ninja-build pkg-config debhelper dpkg-dev \
-      extra-cmake-modules \
       qt6-base-dev qt6-multimedia-dev libqt6core5compat6-dev \
-      libkf6coreaddons-dev libkf6i18n-dev libkf6statusnotifieritem-dev \
-      libkf6notifications-dev libkf6globalaccel-dev libkf6dbusaddons-dev \
       libx11-dev libxi-dev libxtst-dev \
       # An X server for the clipboard integration tests. They are not
       # optional there: tests/integration/tst_x11clipboard skips when no

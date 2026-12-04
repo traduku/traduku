@@ -5,8 +5,8 @@
 
 namespace lt {
 
-/// Desktop notifications (Plasma via KNotification, GNOME via
-/// libnotify/portal, ...). Sound playback is separate (core SoundPlayer):
+/// Desktop notifications (freedesktop D-Bus on Linux, tray balloon on
+/// Windows). Sound playback is separate (core SoundPlayer):
 /// it must work on any desktop.
 class INotifier : public QObject
 {

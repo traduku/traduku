@@ -6,12 +6,11 @@
 # destination language is saved and the text in the window is translated into
 # it (ROADMAP.md §7.8 item 4). That consequence lives in ONE place,
 # AppController::pickTargetLanguage, and it is reached by a connect in each
-# shell. There are three shells - windows, kde, gnome - three separate .cpp
-# files, and the compiler checks none of them against the others: a shell can
-# create a QtTray, wire translate/settings/quit, and leave the language row
-# emitting into the void. That is exactly the state this product was in, and it
-# was found by a person clicking the menu, which is the most expensive way to
-# find anything.
+# shell. The shells are separate .cpp files, and the compiler checks none of
+# them against the others: a shell can create a QtTray, wire
+# translate/settings/quit, and leave the language row emitting into the void.
+# That is exactly the state this product was in, and it was found by a person
+# clicking the menu, which is the most expensive way to find anything.
 #
 # The gate asks one question per shell: do you build a QtTray? then connect
 # targetLanguagePicked to the controller. It does not check order, thread, or
@@ -22,7 +21,7 @@ set -u
 cd "${1:-.}" || exit 2
 
 status=0
-for main in src/app/windows/main.cpp src/app/kde/main.cpp src/app/gnome/main.cpp; do
+for main in src/app/windows/main.cpp src/app/gnome/main.cpp; do
     [ -f "$main" ] || { echo "missing shell: $main"; status=1; continue; }
 
     # A shell that does not build a tray at all is not in this contract

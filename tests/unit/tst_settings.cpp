@@ -87,16 +87,6 @@ private slots:
                  QString("en"));   // unsupported locale -> neutral English
     }
 
-    void configFileExistsReflectsDisk()
-    {
-        const QString fresh = m_dir.path() + QStringLiteral("/fresh.ini");
-        QFile::remove(fresh);
-        Settings s(fresh);
-        QCOMPARE(s.configFileExists(), false);
-        s.save();
-        QCOMPARE(s.configFileExists(), true);
-    }
-
     // The two cues of a translation are two decisions. One checkbox for both
     // is what the Windows hand walk asked to split (ROADMAP.md §7.8,
     // 2026-11-09): a user who wants to hear the answer arrive and not hear
@@ -214,7 +204,6 @@ private slots:
         QCOMPARE(s.pressInterval(), 0.5);
         QCOMPARE(s.copyResult(), true);
         QCOMPARE(s.soundsEnabled(), true);
-        QCOMPARE(s.globalShortcut(), QString("Ctrl+Alt+C"));
         QCOMPARE(s.apiKey(), QString());
         QCOMPARE(s.firstRunDone(), false);
     }
@@ -230,7 +219,6 @@ private slots:
             s.setPressInterval(1.2);
             s.setCopyResult(false);
             s.setSoundsEnabled(false);
-            s.setGlobalShortcut(QStringLiteral("Ctrl+Alt+T"));
             s.setFirstRunDone(true);
             QVERIFY(s.save());
             QVERIFY(QFile::exists(path()));
@@ -243,7 +231,6 @@ private slots:
         QCOMPARE(s2.pressInterval(), 1.2);
         QCOMPARE(s2.copyResult(), false);
         QCOMPARE(s2.soundsEnabled(), false);
-        QCOMPARE(s2.globalShortcut(), QString("Ctrl+Alt+T"));
         QCOMPARE(s2.firstRunDone(), true);
     }
 

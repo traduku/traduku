@@ -33,7 +33,6 @@ private:
     QLineEdit *m_apiUrl;
     QLineEdit *m_apiKey;
     QLineEdit *m_model;
-    QLineEdit *m_globalShortcut;
     QLabel *m_testResult;
     QNetworkAccessManager *m_nam;
 };

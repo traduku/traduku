@@ -1,5 +1,5 @@
 ## post_install/post_upgrade: apply the shipped uaccess rule without a reboot.
-## See packaging/debian/traduku-gnome.postinst for why the file alone is not
+## See packaging/debian/traduku.postinst for why the file alone is not
 ## enough - udev only evaluates rules when the device appears.
 post_install() {
     udevadm control --reload-rules 2>/dev/null || true

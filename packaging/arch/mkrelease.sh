@@ -69,7 +69,7 @@ fi
 cp "$HERE/PKGBUILD" "$OUT/"
 # makepkg resolves install= (and any .install hook) relative to the directory
 # it reads the PKGBUILD from, not from $HERE: copying only the PKGBUILD gave
-# "install file (traduku-gnome.install) does not exist" and - because the
+# "install file (traduku.install) does not exist" and - because the
 # caller did not check for a package - the grid then tested whatever was
 # already installed. Any auxiliary file the PKGBUILD names comes along.
 for aux in "$HERE"/*.install "$HERE"/*.hook; do

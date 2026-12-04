@@ -136,18 +136,12 @@ private slots:
         QVERIFY(!gnomeWithTray.explainMissingIcon);
         QVERIFY(!gnomeWithTray.askAboutAutostart);
 
-        const FirstRunPlan plasma = planFirstRun(QStringLiteral("kde"), true);
-        QVERIFY(plasma.greet);
-        QVERIFY(plasma.askAboutAutostart);
-        QVERIFY(!plasma.explainMissingIcon);
-
         // Whether to put the settings dialog in front of someone depends on
         // whether there is anything to configure: an app autostarted at login
         // that demands its API endpoint is the app not starting, and an app
         // that demands it when the endpoint is already set is a nag.
         QVERIFY(!planFirstRun(QStringLiteral("gnome"), true, true).openSettings);
         QVERIFY(planFirstRun(QStringLiteral("gnome"), true, false).openSettings);
-        QVERIFY(planFirstRun(QStringLiteral("kde"), true, true).openSettings);
     }
 
     void onlyTheModesThatDrawNeedWidgets()
