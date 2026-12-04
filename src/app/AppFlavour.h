@@ -113,21 +113,22 @@ SoundReport soundReport(const SoundPlayer &player);
 /*
  * What the first launch of an installed app should do, decided in one place:
  * deciding it per shell is how the KDE first-run dialog ended up the only one
- * in the tree. Plasma ships no autostart entry, so the app must ASK; GNOME
- * packages /etc/xdg/autostart/traduku.desktop, so asking there is a question the
- * user cannot answer, and its panel icon exists only with the appindicator
- * extension - the greeting is the one moment a user learns Ctrl+C twice is the
- * whole interface.
+ * in the tree. The Linux package installs /etc/xdg/autostart/traduku.desktop
+ * on GNOME and Plasma alike, so asking there is a question the user cannot
+ * answer; the Windows build ships no package at all, so only it may ask - and
+ * GNOME's panel icon exists only with the appindicator extension, so the
+ * greeting is the one moment a user learns Ctrl+C twice is the whole
+ * interface.
  */
 struct FirstRunPlan
 {
     bool greet = false;               // notify: what to press
-    bool askAboutAutostart = false;   // modal yes/no, Plasma and Windows only
+    bool askAboutAutostart = false;   // modal yes/no, Windows only
     bool explainMissingIcon = false;  // how to get a panel icon, GNOME only
-    /// Plasma asks about autostart in a modal anyway, so it can finish the
-    /// setup there. GNOME starts unattended at login, and a modal at login is
-    /// how people learn to switch autostart off - so only when there is nothing
-    /// to translate with yet.
+    /// An app that autostarts at login and demands its API endpoint is an app
+    /// that does not start; one that demands it when the endpoint is already
+    /// set is a nag - a modal at login is how people learn to switch autostart
+    /// off.
     bool openSettings = false;
 };
 
@@ -154,7 +155,7 @@ QString desktopBaseName();
 /// (tests/unit/tst_appflavour.cpp) rather than learned by timing out.
 struct ReadyInfo
 {
-    QString shell;              ///< "gnome" | "kde" | "windows"
+    QString shell;              ///< "gnome" (the Linux shell) | "windows"
     QString session;            ///< sessionType(), e.g. "wayland"
     QString clipboard;          ///< IClipboard::backendName()
     QString hotkey;             ///< IHotkeyBackend::backendName(), empty = none

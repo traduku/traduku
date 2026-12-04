@@ -186,7 +186,6 @@ private slots:
         QCOMPARE(QCoreApplication::applicationVersion(), QStringLiteral("9.9.9"));
         QCOMPARE(QCoreApplication::applicationName(), QStringLiteral("traduku"));
         QCOMPARE(prettyShellName(QStringLiteral("gnome")), QStringLiteral("GNOME"));
-        QCOMPARE(prettyShellName(QStringLiteral("kde")), QStringLiteral("KDE Plasma"));
         // The Windows shell must introduce itself as Windows: a report whose
         // own header is wrong is a report nobody trusts afterwards.
         QCOMPARE(prettyShellName(QStringLiteral("windows")), QStringLiteral("Windows"));
@@ -203,8 +202,6 @@ private slots:
         // What is not a Qt detail is this - both shells now say "Traduku",
         // and the machine-readable name stays lowercase.
         configureApplication(*m_app, QStringLiteral("gnome"), QStringLiteral("9.9.9"));
-        QCOMPARE(QGuiApplication::applicationDisplayName(), QStringLiteral("Traduku"));
-        configureApplication(*m_app, QStringLiteral("kde"), QStringLiteral("9.9.9"));
         QCOMPARE(QGuiApplication::applicationDisplayName(), QStringLiteral("Traduku"));
         // ... and the machine-readable id stays the lowercase one (config
         // file, D-Bus name and package name all use it).

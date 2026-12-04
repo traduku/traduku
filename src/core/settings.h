@@ -73,8 +73,6 @@ public:
     void setAutoTranslate(bool on);
     double autoTranslateDelay() const;   // s of idle typing before firing
     void setAutoTranslateDelay(double seconds);
-    QString globalShortcut() const;     // fallback shortcut (Qt sequence)
-    void setGlobalShortcut(const QString &seq);
     bool firstRunDone() const;
     void setFirstRunDone(bool on);
 

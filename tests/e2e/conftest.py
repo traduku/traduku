@@ -31,11 +31,11 @@ def capture_sessionenv(vm):
         " echo vm | sudo -S cat /proc/$P/environ | tr '\\0' '\\n'"
         " | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR|XDG_SESSION_TYPE|XDG_DATA_DIRS|XDG_CURRENT_DESKTOP)='"
         " | sed 's/^/export /' > /tmp/session.env;"
-        # XDG_DATA_DIRS belongs to the compositor, not to the ssh shell: an ssh
-        # session has none, and without it KNotification cannot find
-        # /usr/share/knotifications6/traduku.notifyrc - the app then logs
-        # "No event config could be found" and the notification asserts test a
-        # deliberately impoverished environment instead of the desktop.
+        # XDG_DATA_DIRS belongs to the compositor, not to the ssh shell: an
+        # ssh session has none, and the desktop's own services (notification
+        # daemon, icon lookup) read data files through it - without it the
+        # notification asserts test a deliberately impoverished environment
+        # instead of the desktop.
         " D=$(echo vm | sudo -S cat /proc/$P/environ | tr '\\0' '\\n' | grep -E '^XDG_DATA_DIRS=' | sed 's/^/export /');"
         " [ -n \"$D\" ] && echo \"$D\" >> /tmp/session.env;"
         " grep -q XDG_DATA_DIRS /tmp/session.env || echo 'export XDG_DATA_DIRS=/usr/local/share:/usr/share' >> /tmp/session.env;"
@@ -110,7 +110,7 @@ def ensure_sni_host(vm):
     uuids = [p.strip().rstrip("/").rsplit("/", 1)[-1] for p in out.splitlines() if p.strip()]
     if not uuids:
         return ("no StatusNotifier host and no appindicator extension installed "
-                f"({why}); traduku-gnome only Suggests gnome-shell-extension-appindicator "
+                f"({why}); traduku only Suggests gnome-shell-extension-appindicator "
                 "because the app translates without an icon")
     uuid = uuids[0]
     rc, cur = vm.ses("gsettings get org.gnome.shell enabled-extensions")
@@ -248,14 +248,6 @@ gdbus call -e -d org.kde.plasmashell -o /PlasmaShell -m org.kde.PlasmaShell.eval
     assert rc == 0, (
         f"{backend} KWin did not come back after the bounce "
         f"(compositor process + its socket are the condition)")
-    # env/app starts must not race the bounced KGA (see restart_kwin note).
-    # Introspect answering IS the readiness probe; the two extra seconds that
-    # used to follow it protected nothing, and _gesture_is_alive below is the
-    # claim that actually has to hold.
-    rc, _ = vm.wait_until(
-        "gdbus call -e -d org.kde.kglobalaccel -o /kglobalaccel"
-        " -m org.freedesktop.DBus.Introspectable.Introspect", timeout=30, tick=0.3)
-    assert rc == 0, "kglobalaccel never answered after the bounce"
     capture_sessionenv(vm)
     vm.run("rm -f ~/.config/traduku/config.ini; pkill -x traduku; true")
     return vm
@@ -481,13 +473,6 @@ def _plasma_set_layouts(vm, layouts):
     for one in [x.strip() for x in layouts.split(",")]:
         assert one in line, (f"the X server does not carry the {one} layout it was "
                              f"given: {line!r} (setxkbmap -query: {out.strip()})")
-    # KGlobalAccel must be up before the gesture is pressed: a registration
-    # made while the daemon is starting is dropped silently (observed
-    # in-suite: the pair gesture dead for the whole test, alive minutes later).
-    rc, _ = vm.wait_until(
-        "gdbus call -e -d org.kde.kglobalaccel -o /kglobalaccel"
-        " -m org.freedesktop.DBus.Introspectable.Introspect", timeout=30, tick=0.3)
-    assert rc == 0, "kglobalaccel did not answer, so the shortcut cannot be registered"
     capture_sessionenv(vm)
     return "live", ""
 
@@ -580,11 +565,11 @@ def _gesture_is_alive(vm):
     the situation a user is in - text selected somewhere else - and is what
     tests 07/08 do for the same reason.
 
-    On Plasma 6 kglobalaccel lives INSIDE kwin_wayland: a kwin restart drops
-    the app's registration and the client library re-registers only when the
-    bus name reappears - on a young session that lag exceeds any sane sleep
-    (observed: gesture dead for the whole test, alive ~30 s later), so this
-    probes the real path, by pressing it.
+    On Plasma 6 kglobalaccel lives INSIDE kwin_wayland: a kwin restart takes
+    the session's key plumbing with it, and on a young session the listener
+    (evdev / X) can lag the compositor by seconds - a sleep never covered it
+    reliably (observed: gesture dead for the whole test, alive ~30 s later),
+    so this probes the real path, by pressing it.
     """
     rc, out = vm.run("command -v traduku")
     if rc != 0:
@@ -597,7 +582,7 @@ def _gesture_is_alive(vm):
     while time.time() < deadline:
         cur = vm.cursor()
         vm.clipset(f"set_layouts warmup {attempt}")
-        vm.double_ctrl_alt_c()
+        vm.double_ctrl_c()
         # 0.2 s resolution: the line appears the moment the request reaches the
         # mock, and a 1 s poll mostly overslept it. The 0.5 s between presses
         # separates two gestures; it is not a stand-in for evidence.
@@ -619,7 +604,7 @@ def _gesture_is_alive(vm):
         attempt += 1
     return False, (
         f"the pair gesture produced no fresh 'translating' journal line in 90 s "
-        f"({attempt} presses) - the session never registered the shortcut, or "
+        f"({attempt} presses) - the listener never saw the keys, or "
         "the layout the test asked for is not the one the keys produce")
 
 

@@ -44,15 +44,11 @@ Analyzed: 13,453 lines of src/, 13,663 of tests/, 4,653 of tools/, 967 of CMake,
  copies of the report is how one shell prints one sound cue and stays quiet about the other two — which already
  happened (see soundReport()'s comment). One report builder fed by a facts struct. −~150 LOC.
 
- Tier 3 — your decision, these trade features  (NOT STARTED - stopped here as agreed; needs the Linux environment)
+ Tier 3 — DONE (Linux shells): KDE shell, platform/kde/, the KF6 set, LT_SHELL/LT_BUILD_KDE, the Ctrl+Alt+C fallback (KGlobalAccel + ShortcutMonitor + the GlobalShortcut key), traduku.notifyrc and the 4-package matrix are deleted; src/app/gnome is the one Linux shell - evdev + X11 fallback, FdoNotifier, SingleInstance, QtTray - and it works on Plasma. tools/vms + tests/e2e are KEPT by decision: the grid found real bugs, so it stays; a CI schedule is still owed.
 
- Two Linux shells. The GNOME shell's needs are Qt + D-Bus + exec: SNI tray, FDO notifications and the X11/evdev
- listeners all work on Plasma. One binary would drop app/kde/main.cpp, platform/kde/, the KF6 dependency set,
- LT_SHELL=kde|auto|gnome + their ~40 lines of FATAL_ERROR guards, and half the package matrix (4 packages → 2). Lost:
- the KGlobalAccel Ctrl+Alt+C fallback on Plasma, and KNotification event-sound remapping via traduku.notifyrc.
- AGENTS.md rule 1 says "skip flexibility nobody asked for" — but this flexibility has users. Your call.
+ The merged shell also carries the KDE tail the GNOME one lacked: LT_TRAY/TRADUKU_TRAY resolution (HiddenTray for none), the X11 gesture fallback (evdev is tried first, the packaged udev rule is everywhere now), the config-file watcher, and the tray status label through trayStatusLabel() - the KDE main()'s raw "·" byte inside a QStringLiteral was the exact mojibake the UTF-8 gate exists for. KNotification event-sound remapping died with the shell, and nothing audible was lost: no code ever fired those notifyrc events, the cues users heard always came from core's SoundPlayer, which the unified shell keeps.
 
- tools/vms/ + tests/e2e/ = 5,963 lines. README: the grid "last ran end to end on the 0.3.0 packages"; ROADMAP: "CI —
+ tools/vms/ + tests/e2e/ = 5,963 lines. (Decision: KEPT - the grid found real bugs; run it on a schedule in CI.) README: the grid "last ran end to end on the 0.3.0 packages"; ROADMAP: "CI —
  его нет." A harness nobody runs is 6k lines of rot plus 10 Makefile aliases. This is also exactly the "calibration
  real hardware needs" that AGENTS.md forbids cutting (real keys, real desktops, real Klipper). So: run it on a
  schedule in CI, or delete it — I won't choose for you. The container gate (ctest over Xvfb + --selftest) is the cheap

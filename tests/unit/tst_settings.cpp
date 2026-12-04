@@ -204,7 +204,6 @@ private slots:
         QCOMPARE(s.pressInterval(), 0.5);
         QCOMPARE(s.copyResult(), true);
         QCOMPARE(s.soundsEnabled(), true);
-        QCOMPARE(s.globalShortcut(), QString("Ctrl+Alt+C"));
         QCOMPARE(s.apiKey(), QString());
         QCOMPARE(s.firstRunDone(), false);
     }
@@ -220,7 +219,6 @@ private slots:
             s.setPressInterval(1.2);
             s.setCopyResult(false);
             s.setSoundsEnabled(false);
-            s.setGlobalShortcut(QStringLiteral("Ctrl+Alt+T"));
             s.setFirstRunDone(true);
             QVERIFY(s.save());
             QVERIFY(QFile::exists(path()));
@@ -233,7 +231,6 @@ private slots:
         QCOMPARE(s2.pressInterval(), 1.2);
         QCOMPARE(s2.copyResult(), false);
         QCOMPARE(s2.soundsEnabled(), false);
-        QCOMPARE(s2.globalShortcut(), QString("Ctrl+Alt+T"));
         QCOMPARE(s2.firstRunDone(), true);
     }
 

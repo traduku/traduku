@@ -13,16 +13,15 @@ rule of this codebase is at the bottom; read it first if you contribute.
 src/
   core/        pure business logic — Qt only. No KF6, no X11, no D-Bus.
   interfaces/  abstract contracts (clipboard, hotkey, notifier, autostart,
-               global shortcut, instance token, tray)
+               instance token, tray)
   platform/    implementations behind the interfaces
     qt/        QtClipboard, QtTray (SNI client), XdgAutostart, SessionInfo
     wl/        WlClipboard (wl-paste/wl-copy), ClipboardFactory (the choice)
     x11/       X11HotkeyBackend (XI2 raw + an X RECORD helper process), X11Clipboard
-    evdev/     EvdevHotkeyBackend (/dev/input, the GNOME Wayland gesture)
+    evdev/     EvdevHotkeyBackend (/dev/input, the Wayland gesture)
     fdo/       FdoNotifier (freedesktop D-Bus)
     win/       hook, clipboard policy, registry autostart, balloon notifier,
                WMF sound, session facts, console
-    kde/       KdeNotifier, KdeGlobalShortcut (KF6)
   ui/          Qt Widgets only: TranslatorWindow, SettingsDialog
   app/         the composition root:
                ShellStartup.cpp — the startup every shell runs (QPA, app
@@ -30,7 +29,7 @@ src/
                PlatformBackends.{h,cpp} + backends/ — the per-OS choices
                AppController.cpp, BackendInfo.cpp, SelfTest.cpp, cli.cpp,
                AppFlavour.cpp, SingleInstance.cpp, TrayChoice.cpp
-               gnome/ kde/ windows/ — main(): gesture + notifier + tray wiring
+               gnome/ windows/ — main(): gesture + notifier + tray wiring
                only, ~40 lines each
   tests/       unit/ (no sockets), integration/ (in-process mock SSE),
                cmake/ (gates: source-text rules the compiler cannot check),
@@ -44,24 +43,22 @@ Layering is strict and one-directional:
 
 ```mermaid
 graph TD
-    app[app / app-kde] --> ui[ui]
+    app[app] --> ui[ui]
     app --> core[core]
     app --> platform_qt[platform/qt]
     app --> platform_wl[platform/wl]
     app --> platform_x11[platform/x11]
-    app --> platform_kde[platform/kde]
     app --> iface[interfaces]
     ui --> core
     platform_qt --> iface
     platform_wl --> iface
     platform_x11 --> iface
-    platform_kde --> iface
     iface --> core
 ```
 
 `core` must stay buildable and testable with Qt alone. If you find
-yourself writing `#include <KNotifications>` inside `core`, stop: that is
-the job of `platform/kde` via an interface.
+yourself writing `#include <X11/Xlib.h>` (or any KF6 header) inside `core`,
+stop: that is the job of `platform/...` via an interface.
 
 ## Data flow
 
@@ -102,9 +99,9 @@ sequenceDiagram
 Pure, clock-injected state machine: same key twice within the interval
 fires; the third and later presses in a burst are ignored. Every key
 transition releases the arm — the two presses must be *separate* taps.
-`ShortcutMonitor` (core) adapts a single-press global hotkey (KGlobalAccel on
-Plasma) into the same `doublePressed()` signal, so shells only ever
-wire one event.
+The single-press global-shortcut adapter (`ShortcutMonitor`, for the
+deleted KGlobalAccel fallback) is gone with it: every listener in the tree
+observes the literal pair.
 
 ### Settings (core)
 Plain INI (`[General]`, `Key=Value`), *not* KConfig — the user edits it in
@@ -112,7 +109,7 @@ a text editor; KConfig's write-only format disqualifies it. The bytes are ours:
 `Settings` reads and writes the file itself (no `QSettings` instance, so no
 IniFormat cache to fight), every getter takes an explicit fallback, setters
 stage values and `save()` writes atomically. `reload()` re-reads the file and
-drops unsaved edits — `Settings` has no watcher of its own, the KDE shell adds a
+drops unsaved edits — `Settings` has no watcher of its own, the Linux shell adds a
 `QFileSystemWatcher` on the path and calls it, so "an external edit is picked
 up" is a shell behaviour, not a core promise. The config path is
 `$TRADUKU_CONFIG` → `--config` → `$XDG_CONFIG_HOME/traduku/config.ini`.
@@ -190,28 +187,32 @@ offer list is another program's claim about itself, the bytes are the fact. As a
 final safety net `core/unicodeescapes` decodes `\uXXXX` runs *only* when the text
 is predominantly escapes, so translations that legitimately quote JSON survive.
 
-### Hotkeys (platform/x11 + evdev + win + kde)
-X11: XI2 raw events, with an `XRecord` helper process for XWayland (a grab
-would swallow the user's Ctrl+C). GNOME on Wayland: `EvdevHotkeyBackend` reads
-`/dev/input/event*` — the only channel that sees the literal Ctrl+C+C there —
-which needs the packaged udev `uaccess` ACL. Windows: a `WH_KEYBOARD_LL` hook.
-KDE: KGlobalAccel registered once (unique D-Bus service), re-applied on
-`parallelEventsParsed` (KDE resets shortcuts at session start) — a fallback, not
-the primary. Every backend is a thin event source; the double-press logic lives
-in `core`.
+### Hotkeys (platform/x11 + evdev + win)
+Linux: `EvdevHotkeyBackend` reads `/dev/input/event*` — the only channel that
+sees the literal Ctrl+C+C on Wayland (both GNOME and Plasma), which needs the
+packaged udev `uaccess` ACL; the X11/XWayland listener (XI2 raw, with an
+`XRecord` helper process where raw events are not generated — a grab would
+swallow the user's Ctrl+C) is the fallback for boxes whose devices carry no
+ACL. Windows: a `WH_KEYBOARD_LL` hook. There is no global-shortcut fallback:
+the KGlobalAccel `Ctrl+Alt+C` one is deleted (Tier 3) because the passive
+listeners cover every desktop in the grid. Every backend is a thin event
+source; the double-press logic lives in `core`.
 
 ### Sounds (core + per-OS profile)
 `SoundPlayer` resolves the three cues (start / finish / failure) and plays them
 through a detached `pw-play`/`paplay`/`aplay` on Linux, or `QMediaPlayer` (WMF)
 over the `%WINDIR%\Media` files on Windows — the only place the tree links Qt
-Multimedia. The KDE shell also fires KNotification events
-(`Translating`/`Translated`/`TranslationFailed`) declared in
-`traduku.notifyrc`, so users remap them to *system* sounds in KDE System
-Settings. Playback is best-effort; `--backend-info` names the player and every
+Multimedia. It is core, not shell: on Plasma the cues sound exactly as they do
+on GNOME. The old KNotification event-sound remapping (`traduku.notifyrc`,
+KDE System Settings) is deleted with the KDE shell — nothing in the tree ever
+fired those events, the sounds users heard always came from this player.
+Playback is best-effort; `--backend-info` names the player and every
 cue, because "switched off", "no theme" and "no player" are invisible otherwise.
 
-### Shell (app/, three main()s)
-One startup, three shells. `runShellStartup()` (app/ShellStartup.cpp) does the
+### Shell (app/, two main()s)
+One startup, two shells: Linux (app/gnome — the historical name of the one
+shell that runs on GNOME *and* Plasma, no KF6) and Windows.
+`runShellStartup()` (app/ShellStartup.cpp) does the
 headless QPA, the app object, `configureApplication`, the parser, the settings
 file and every CLI mode; a shell passes hooks for what is its own (`beforeApp`:
 the Windows console attach, stderr handler and plugin probe; `displayRefusal`:
@@ -219,14 +220,15 @@ the modal a double-click has to show; `notifyTest`; `collectBackends`). What is
 left in `main()` is the tray-mode wiring — which gesture backend, which
 notifier, which tray, in which order — and the first-run behaviour.
 
-KDE specifics: `QApplication` (not KApplication — KAboutData needs the display
-name set *first*), `widgetsAlways` for its hooks, and `KDBusService(Unique)`
-guarding the tray; plain QSharedMemory guards "exit fast" *after* the tray is
-shown, which reads as blinking on autostart. GNOME and Windows guard the same
-thing with `SingleInstance` (a D-Bus name / a named pipe). First run greets, and
-only Plasma and Windows ask about autostart — on GNOME the package installs
-`/etc/xdg/autostart/traduku.desktop`, so the question has an answer the user
-cannot change.
+The KDE shell is deleted (Tier 3): everything it added — KDBusService(Unique),
+KNotification, KGlobalAccel — has a non-KF6 equivalent in the shared
+composition (`SingleInstance`, `FdoNotifier`, the passive listeners), and
+the Qt tray matched KdeTray entry for entry in a live Plasma session. Both
+Linux shells guard the single instance with `SingleInstance` (a D-Bus name),
+like Windows guards it with a named pipe. First run greets; it asks about
+autostart on Windows only — the Linux package installs
+`/etc/xdg/autostart/traduku.desktop` on GNOME and Plasma alike, so the
+question there has an answer the user cannot change.
 
 ## UI
 
@@ -267,8 +269,7 @@ production code; refactors without a failing test are not accepted.
 
 `ctest` is the gate: every row green before any commit. The count differs per
 OS by design (the X11/evdev/XDG/FDO rows do not exist on Windows and the hook/
-registry rows do not exist on Linux) — `ctest -N` is the truth, 49 rows on
-Windows.
+registry rows do not exist on Linux) — `ctest -N` is the truth.
 
 ## Diagnostics
 

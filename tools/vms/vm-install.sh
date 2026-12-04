@@ -12,20 +12,16 @@ T0=$SECONDS          # phase timings land in the last line: the grid cycle was
                      # being optimised blind (ROADMAP.md §4.6 - measure first)
 VER=$(sed -n 's/^pkgver=\(.*\)$/\1/p' "$ROOT/packaging/arch/PKGBUILD")
 
-# Which flavour this guest must run. The two shells are different packages
-# (traduku = Plasma/KF6, traduku-gnome = GNOME with no KF6 at all), and
-# installing the wrong one is not cosmetic: the GNOME guest then needs KF6 it
-# does not have, the Plasma guest loses KF6 notifications. So the flavour
-# comes from the profile name - and what actually landed is verified below,
-# not trusted, because "which build is in front of me" has already cost this
-# project two misleading reports.
+# Which profile this guest runs. The grid's VM names keep saying which
+# desktop boots (arch-kde = Plasma, ubuntu-gnome = GNOME); they all install
+# the ONE package - the Linux shell runs on every desktop (Tier 3) - and what
+# actually landed is verified below, not trusted, because "which build is in
+# front of me" has already cost this project two misleading reports.
 case "$VM" in
-  *-gnome) FLAVOUR=gnome ;;
-  *-kde)   FLAVOUR=kde ;;
+  *-gnome|*-kde) : ;;
   *) echo "unknown vm profile $VM (expected *-kde or *-gnome)" >&2; exit 1 ;;
 esac
 PKGNAME=traduku
-[ "$FLAVOUR" = gnome ] && PKGNAME=traduku-gnome
 PKG=$ROOT/release-out/${PKGNAME}-${VER}-1-x86_64.pkg.tar.zst
 SSH="ssh -i $HOME/vms/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 IDX=$("$HERE/vmctl.sh" status 2>/dev/null | awk -v v="$VM" '$1==v{print $3}' | tr -d 'idx=')
@@ -116,24 +112,20 @@ verify_installed() {
   echo "== verified: /usr/bin in $VM is byte-identical to $(basename "$art")"
 }
 
-# Assert that the binary in the guest is the flavour the profile promises.
-# `ldd` is the witness: the GNOME shell is configured with no KF6 in the
-# link line at all, so a KF6-dependent binary on a gnome guest means the wrong
-# package was installed, or packaging put the KDE tree into both.
+# Assert that the binary in the guest is the package the tree builds: one
+# shell, no KF6 linked, uaccess rule present, wl-paste installed. `ldd` is the
+# witness - the shell is configured with no KF6 in the link line at all, so a
+# KF6-dependent binary on ANY guest means packaging put the old split back.
 verify_flavour() {
   local kf6
   kf6=$(Q "ldd /usr/bin/traduku 2>/dev/null | grep -c KF6" || true)
   kf6=$(echo "$kf6" | tr -dc "0-9")
-  if [ "$FLAVOUR" = gnome ]; then
-    [ "${kf6:-0}" = 0 ] || { echo "FAIL: $VM is a GNOME profile but /usr/bin/traduku links KF6 ($kf6 libs)" >&2; exit 1; }
-    Q "test -f /usr/lib/udev/rules.d/70-traduku-uaccess.rules" \
-      || { echo "FAIL: traduku-gnome shipped no uaccess rule - the /dev/input gesture gets no ACL without it" >&2; exit 1; }
-    Q "command -v wl-paste" \
-      || { echo "FAIL: traduku-gnome installed with no wl-clipboard (hard Depends: Wayland clipboard has no Qt fallback)" >&2; exit 1; }
-  else
-    [ "${kf6:-0}" -gt 0 ] || { echo "FAIL: $VM is a Plasma profile but /usr/bin/traduku links no KF6 - that is the GNOME flavour" >&2; exit 1; }
-  fi
-  echo "== flavour ok: $FLAVOUR"
+  [ "${kf6:-0}" = 0 ] || { echo "FAIL: /usr/bin/traduku links KF6 ($kf6 libs) - the Linux shell links none" >&2; exit 1; }
+  Q "test -f /usr/lib/udev/rules.d/70-traduku-uaccess.rules" \
+    || { echo "FAIL: traduku shipped no uaccess rule - the /dev/input gesture gets no ACL without it" >&2; exit 1; }
+  Q "command -v wl-paste" \
+    || { echo "FAIL: traduku installed with no wl-clipboard (hard Depends: Wayland clipboard has no Qt fallback)" >&2; exit 1; }
+  echo "== packaging ok: one traduku, no KF6, uaccess rule, wl-paste"
 }
 
 case "$VM" in
@@ -181,7 +173,7 @@ case "$VM" in
       T_PKG=$((SECONDS-t0))
       mkdir -p "$ART"; rm -f "$ART"/*
       cp "$ROOT/release-out"/traduku* "$ART"/ 2>/dev/null || true
-      echo "$FP" > "$ART/.fingerprint.$PKGNAME"
+      echo "$FP" > "$ART/.fingerprint"
     fi
     rm -f "$STAMP"
     echo "== push + pacman -U on $VM"
@@ -253,16 +245,14 @@ case "$VM" in
       DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b 2>&1 \
         || DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b >/dev/null 2>&1
       # The suite is the gate, run here where the toolchain lives - the
-      # guest only ever installs. Both shells: the GNOME one has tests the
-      # KDE tree never compiles (evdev gesture, FdoNotifier, single instance).
-      # Run in the trees dpkg-buildpackage just built, not in a fresh pair of
-      # gate-* directories: four full builds made the gate the most expensive
-      # part of the VM cycle, and a second tree can pass while the packaged
-      # one differs from it. Same tree, same binaries, same ctest.
-      for tree in obj-*-kde obj-*-gnome; do
+      # guest only ever installs. Run in the tree dpkg-buildpackage just
+      # built, not in a fresh gate-* directory: four full builds made the gate
+      # the most expensive part of the VM cycle, and a second tree can pass
+      # while the packaged one differs from it. Same tree, same binaries.
+      for tree in obj-*; do
         if [ ! -x "$tree/tests/tst_appcontroller" ]; then
           echo "GATE: $tree carries no test binaries (dh built without BUILD_TESTING) - configuring it alone" >&2
-          cmake -B gate-$tree -G Ninja -DCMAKE_BUILD_TYPE=Release -DLT_SHELL=${tree##*-} >/dev/null
+          cmake -B gate-$tree -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
           cmake --build gate-$tree >/dev/null
           tree=gate-$tree
         fi
@@ -272,23 +262,19 @@ case "$VM" in
       cp /traduku*.deb /out/'
       mkdir -p "$ART"; rm -f "$ART"/*.deb
       cp "$STAGE"/traduku*.deb "$ART"/
-      # ONE fingerprint per flavour. There were two packages and one stamp, so
+      # ONE fingerprint. There were two packages and one stamp, so
       # building debian-kde recorded the tree as built, and the very next
-      # debian-gnome run found its own (older) traduku-gnome .deb in the cache,
-      # saw a fingerprint that another flavour had just written, and called it a
-      # hit. The guest kept a binary from before --autostart and the suite
-      # reported an installed, tested product.
+      # debian-gnome run found its own (older) traduku-gnome .deb in the
+      # cache, saw a fingerprint that another flavour had just written, and
+      # called it a hit. The guest kept a binary from before --autostart and
+      # the suite reported an installed, tested product.
       echo "$FP" > "$ART/.fingerprint.$PKGNAME"
     fi
     T_BUILD=$((SECONDS-t0))
-    if [ "$FLAVOUR" = gnome ]; then
-      DEB=$(ls "$ART"/traduku-gnome_*.deb | head -1)
-    else
-      # the underscore is load-bearing: traduku*.deb also matches the
-      # traduku-gnome artefact and would install the other shell.
-      DEB=$(ls "$ART"/traduku_*.deb | head -1)
-    fi
-    [ -f "$DEB" ] || { echo "FAIL: no $FLAVOUR .deb produced (got: $(ls "$ART"))" >&2; exit 1; }
+    # The underscore is load-bearing: traduku*.deb also matched the old
+    # traduku-gnome artefact and would install the other shell.
+    DEB=$(ls "$ART"/traduku_*.deb | head -1)
+    [ -f "$DEB" ] || { echo "FAIL: no .deb produced (got: $(ls "$ART"))" >&2; exit 1; }
     echo "== push + apt install on $VM ($DEB)"
     T_INSTALL=0; t0=$SECONDS
     Q "rm -f ~/traduku*.deb"

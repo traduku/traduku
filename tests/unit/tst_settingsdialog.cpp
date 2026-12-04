@@ -96,8 +96,6 @@ private slots:
                 ->setCurrentIndex(
                     d.findChild<QComboBox *>(QStringLiteral("m_targetLanguage"))
                         ->findData(QStringLiteral("zh-CN")));
-            d.findChild<QLineEdit *>(QStringLiteral("m_globalShortcut"))
-                ->setText(QStringLiteral("Ctrl+Alt+T"));
             d.findChild<QDoubleSpinBox *>(QStringLiteral("m_autoTranslateDelay"))
                 ->setValue(2.5);
             d.findChild<QSpinBox *>(QStringLiteral("m_maxWholeText"))
@@ -112,7 +110,6 @@ private slots:
         QCOMPARE(reread.apiUrl(), QString("http://new:2/v1"));
         QCOMPARE(reread.apiKey(), QString("key"));
         QCOMPARE(reread.targetLanguage(), QString("zh-CN"));
-        QCOMPARE(reread.globalShortcut(), QString("Ctrl+Alt+T"));
         QCOMPARE(reread.autoTranslateDelay(), 2.5);
         // With a config of its own, the dialog writes what its boxes showed:
         // auto-translate is on by default, and nothing in this row touched it.

@@ -113,9 +113,10 @@ def test_first_run_does_not_grab_the_desktop_when_it_is_configured(session):
     """No modal at login. Measured by asking the XWayland server for toplevels.
 
     With an endpoint configured there is nothing to fill in, so the first run
-    must notify and stay out of the way. The KDE shell deliberately does open
-    the settings dialog (it is also asking about autostart there); this shell
-    starts from gdm's autologin with nobody watching the screen.
+    must notify and stay out of the way. The shell starts from gdm's autologin
+    with nobody watching the screen, and a modal nobody asked for would sit
+    there forever; the old KDE shell opened the settings dialog unconditionally
+    and died with the first-run dialog it belonged to.
     """
     vm = session
     _gnome_only(vm)
@@ -486,10 +487,11 @@ def test_non_latin_text_survives_the_whole_path(env):
 def test_a_relogin_starts_it_again(session):
     """Logout, login, no reboot: the app has to come back on its own.
 
-    "Did it come back?" is the first question after an install, and the two
-    desktops answer it through different files - traduku-gnome installs
-    /etc/xdg/autostart/traduku.desktop, Plasma writes ~/.config/autostart only
-    if the user said yes in the first-run dialog. Both are exercised here,
+    "Did it come back?" is the first question after an install, and the
+    unified package answers it with one file - traduku installs
+    /etc/xdg/autostart/traduku.desktop on GNOME and Plasma alike; the tray
+    menu's "Launch on Login" writes the user-shadowing
+    ~/.config/autostart/traduku.desktop. Both are exercised here,
     because both are a promise the package makes.
 
     The session is torn down by restarting the display manager. `loginctl
@@ -509,13 +511,9 @@ def test_a_relogin_starts_it_again(session):
         pytest.skip(f"no {dm} on {vm.vm}; the session is started another way there")
 
     # The state the desktop itself would put the app in at login.
-    if vm.vm.endswith("-gnome"):
-        vm.run("rm -f ~/.config/autostart/traduku.desktop")   # the package decides
-        rc, packaged = vm.run(f"test -f {PACKAGED_AUTOSTART} && echo packaged")
-        assert "packaged" in packaged, f"nothing installs {PACKAGED_AUTOSTART}"
-    else:
-        rc, out = vm.ses("traduku --autostart=on 2>&1")
-        assert "enabled" in out.lower(), f"could not enable autostart: {out}"
+    vm.run("rm -f ~/.config/autostart/traduku.desktop")   # the package decides
+    rc, packaged = vm.run(f"test -f {PACKAGED_AUTOSTART} && echo packaged")
+    assert "packaged" in packaged, f"nothing installs {PACKAGED_AUTOSTART}"
 
     def session_up():
         probe = "gnome-shell" if vm.vm.endswith("-gnome") else "kwin_wayland"

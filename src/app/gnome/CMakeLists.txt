@@ -1,40 +1,38 @@
-# The GNOME application: thin composition root, and deliberately NO KF6
-# (ROADMAP.md §2 - GNOME ships none of it; tray/notifications/shortcut
-# are plain D-Bus, the gesture is /dev/input, the clipboard is wl-clipboard).
-
-if(TARGET traduku)
-    message(FATAL_ERROR
-        "two traduku shells are configured in one build - LT_SHELL selects "
-        "exactly one (kde or gnome)")
-endif()
+# The Linux application: thin composition root for GNOME *and* KDE Plasma,
+# deliberately NO KF6 (Tier 3: one shell, one package). Tray, notifications,
+# clipboard and single-instance are plain D-Bus, the gesture is /dev/input
+# with an X11/XWayland fallback, the clipboard is wl-clipboard.
 
 add_executable(traduku main.cpp)
-# GNOME has no KF6 to link, so the tray is QtTray by construction; the
-# definition exists so both shells report the same way in --backend-info and a
-# package cannot pass LT_TRAY=kde to this one by mistake and get silence.
-target_compile_definitions(traduku PRIVATE LT_TRAY_DEFAULT="qt")
+# Which tray the shell starts with (qt|none, see LT_TRAY); TRADUKU_TRAY
+# overrides it per run. The define reaching the compiler is gated by
+# tests/cmake/test_lt_tray_option.sh.
+target_compile_definitions(traduku PRIVATE LT_TRAY_DEFAULT="${LT_TRAY}")
 target_compile_definitions(traduku PRIVATE LT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(traduku PRIVATE
     lt::app lt::ui lt::core lt::interfaces
     lt::platform_qt lt::platform_wl lt::platform_fdo
     lt::platform_evdev)
+if(LT_BUILD_X11)
+    target_link_libraries(traduku PRIVATE lt::platform_x11)
+    target_compile_definitions(traduku PRIVATE LT_HAVE_X11)
+endif()
 
 install(TARGETS traduku RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-# A GNOME-specific .desktop: the one at the repo root carries KDE-only keys
-# (X-KDE-autostart-after, org.kde.* bus name, KDE category).
+# The freedesktop .desktop. The one at the repo root carried KDE-only keys
+# (X-KDE-autostart-after, org.kde.* bus name, KDE category) and died with the
+# KDE shell.
 install(FILES ${CMAKE_SOURCE_DIR}/packaging/gnome/traduku.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
-# ... and the same entry in the session's autostart. This is the GNOME
-# flavour's ONLY autostart: the first-run dialog that asks the Plasma user
-# "start Traduku at login?" does not exist in this shell yet (Stage 6), and a
-# program whose whole interface is a key gesture does nothing at all until
-# something starts it - "install, reboot, press Ctrl+C twice, nothing" is the
-# silence this project refuses (ARCHITECTURE.md, ROADMAP.md §1). /etc/xdg is
-# the distro-owned half of XDG autostart, so the user's own
-# ~/.config/autostart still wins and GNOME's Startup Applications list shows
-# the entry (NoDisplay is deliberately not set: an entry the user cannot
-# switch off is not an entry they installed).
+# ... and the same entry in the session's autostart. This is the ONLY
+# autostart mechanism of this shell: a program whose whole interface is a key
+# gesture does nothing at all until something starts it - "install, reboot,
+# press Ctrl+C twice, nothing" is the silence this project refuses
+# (ARCHITECTURE.md, ROADMAP.md §1). /etc/xdg is the distro-owned half of XDG
+# autostart, so the user's own ~/.config/autostart still wins and GNOME's
+# Startup Applications list shows the entry (NoDisplay is deliberately not
+# set: an entry the user cannot switch off is not an entry they installed).
 #
 # Absolute /etc, not ${CMAKE_INSTALL_SYSCONFDIR}: that one is relative to the
 # prefix, and this project installs into /usr - which would put the entry in

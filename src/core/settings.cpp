@@ -355,12 +355,6 @@ void Settings::setSoundOnFinish(bool on)
     setValue("SoundsEnabled", on || soundOnStart());
 }
 
-QString Settings::globalShortcut() const
-{
-    return value("GlobalShortcut", QStringLiteral("Ctrl+Alt+C")).toString();
-}
-LT_DEFINE_SETTER(setGlobalShortcut, globalShortcut, const QString &, "GlobalShortcut")
-
 bool Settings::firstRunDone() const
 {
     return value("FirstRunDone", false).toBool();

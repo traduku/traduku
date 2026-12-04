@@ -5,48 +5,29 @@ Maintainer: Traduku contributors <dev@localhost>
 Build-Depends: debhelper-compat (= 13),
                cmake,
                ninja-build,
-               extra-cmake-modules,
                qt6-base-dev,
                qt6-multimedia-dev,
                qt6-5compat-dev | libqt6core5compat6-dev,
-               libkf6coreaddons-dev,
-               libkf6notifications-dev,
-               libkf6globalaccel-dev,
-               libkf6dbusaddons-dev,
                libx11-dev,
                libxi-dev,
                libxtst-dev
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
 
-# One source, two flavours, because the two shells deliberately do not share a
-# dependency set: the GNOME one links no KF6 at all (GNOME_PLAN.md D3 - GNOME
-# ships none), the Plasma one uses KF6 for notifications and global shortcuts.
-# Both install the same `traduku` binary name and the same .desktop, so they
-# conflict: a machine runs the flavour of its desktop.
+# One package, one binary (Tier 3): the Linux shell needs no KF6 - tray,
+# notifications and single-instance are plain D-Bus, the gesture is
+# /dev/input (the package ships the uaccess rule that grants the ACL, so no
+# user is added to the input group) with an X11/XWayland fallback, the
+# clipboard is wl-clipboard - and it all works on Plasma as it does on
+# GNOME. The old split (traduku = Plasma/KF6, traduku-gnome = no KF6) is
+# gone; traduku replaces both and Provides/Conflicts with the flavour names
+# so an installed upgrade path is unambiguous.
 
 Package: traduku
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, libqt6multimedia6,
- qt6-wayland, gstreamer1.0-plugins-good
-Recommends: wl-clipboard
-Provides: traduku-gnome (= ${binary:Version})
-Conflicts: traduku-gnome
-Description: Clipboard translator powered by any OpenAI-compatible LLM (Plasma)
- Press Ctrl+C twice to translate the clipboard into the configured target
- language. Streams responses, translates interactively. This is the KDE Plasma
- flavour: notifications and global shortcuts go through KF6, the tray is
- Qt's StatusNotifierItem client.
- .
- Any other desktop works too (X11 and Wayland via XWayland), but on GNOME
- prefer traduku-gnome, which pulls in no KF6 and ships the udev rule the
- /dev/input gesture needs.
-
-Package: traduku-gnome
-Architecture: any
-# wl-clipboard is a hard dependency here, not a recommendation: this shell
-# reads the Wayland clipboard through wl-paste, and Qt's own QClipboard cannot
-# be used from a background process on Wayland (measured). Without the tool the
+# wl-clipboard is a hard dependency, not a recommendation: the shell reads
+# the Wayland clipboard through wl-paste, and Qt's own QClipboard cannot be
+# used from a background process on Wayland (measured). Without the tool the
 # app still runs and says so out loud, but it cannot do its job.
 Depends: ${shlibs:Depends}, ${misc:Depends}, libqt6multimedia6,
  qt6-wayland, gstreamer1.0-plugins-good, wl-clipboard
@@ -54,15 +35,15 @@ Depends: ${shlibs:Depends}, ${misc:Depends}, libqt6multimedia6,
 # (measured on a guest with no extension - gesture, clipboard and FDO
 # notifications all work). The extension only decides whether the icon is
 # *drawn*, and only on a shell that has no StatusNotifier host of its own;
-# Ubuntu ships one out of the box. A user who never touches the tray should
-# not be offered a shell extension.
+# Plasma and Ubuntu ship one out of the box. A user who never touches the
+# tray should not be offered a shell extension.
 Suggests: gnome-shell-extension-appindicator | gnome-shell-ubuntu-extensions
-Provides: traduku (= ${binary:Version})
-Conflicts: traduku
-Description: Clipboard translator powered by any OpenAI-compatible LLM (GNOME)
+Provides: traduku-gnome (= ${binary:Version})
+Conflicts: traduku-gnome
+Replaces: traduku-gnome (<< ${binary:Version})
+Description: Clipboard translator powered by any OpenAI-compatible LLM (streaming)
  Press Ctrl+C twice to translate the clipboard into the configured target
- language. Streams responses, translates interactively. This is the GNOME
- flavour: no KF6 anywhere, notifications over the freedesktop portal/D-Bus,
- the gesture reads /dev/input (the package ships the uaccess rule that grants
- the ACL, so no user is added to the input group), and the clipboard is
- wl-clipboard.
+ language. Streams responses, translates interactively. Tray, notifications
+ and single-instance go over freedesktop D-Bus (no KF6 anywhere), the
+ gesture reads /dev/input, the clipboard is wl-clipboard. Runs on GNOME and
+ KDE Plasma, X11 and Wayland.

@@ -6,7 +6,6 @@ add_library(lt_interfaces STATIC
     itray.h
     inotifier.h
     iautostart.h
-    iglobalshortcut.h
 )
 add_library(lt::interfaces ALIAS lt_interfaces)
 target_include_directories(lt_interfaces PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)

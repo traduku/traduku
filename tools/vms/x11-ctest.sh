@@ -33,8 +33,8 @@ Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
 for i in \$(seq 1 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.2; done
 [ -e /tmp/.X11-unix/X99 ] || { echo "Xvfb did not start:"; cat /tmp/xvfb.log; exit 1; }
 echo "== X server up: \$(xdpyinfo | grep -m1 dimensions)"
-cmake -S . -B build-x11 -G Ninja -DTRADUKU_BUILD_DESKTOP=KDE -DCMAKE_BUILD_TYPE=Debug \\
-    -DTRADUKU_QT_PREFIX=/usr -DTRADUKU_KF6_PREFIX=/usr
+cmake -S . -B build-x11 -G Ninja -DCMAKE_BUILD_TYPE=Debug \\
+    -DCMAKE_PREFIX_PATH=/usr
 cmake --build build-x11 -j\$(nproc)
 ctest --test-dir build-x11 --output-on-failure ${VERBOSE:+-V}
 EOS2

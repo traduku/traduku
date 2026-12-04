@@ -237,18 +237,18 @@ FirstRunPlan planFirstRun(const QString &shell, bool trayAvailable,
     FirstRunPlan plan;
     plan.greet = true;
     // Which shells have to *ask* about autostart: the ones that installed
-    // nothing. Plasma ships no autostart entry, and the Windows build ships no
-    // package at all - so nothing may write the Run key without a yes, while
-    // the GNOME package already put its entry in /etc/xdg/autostart and asking
-    // there is a question with an answer the user cannot change.
+    // nothing. The Linux package puts its entry in /etc/xdg/autostart on
+    // GNOME and Plasma alike, so asking there is a question with an answer
+    // the user cannot change, while the Windows build ships no package at all
+    // - so nothing there may write the Run key without a yes.
     const bool installsAutostart = (shell == QLatin1String("gnome"));
     plan.askAboutAutostart = !installsAutostart;
     plan.explainMissingIcon = !trayAvailable;
-    // KDE has always opened Settings on the first run (it is asking about
-    // autostart in a modal anyway); everywhere else it is opened only when
-    // there is nothing to translate with yet - an unattended login with a
-    // modal is how people learn to switch autostart off.
-    plan.openSettings = (shell == QLatin1String("kde")) ? true : !endpointConfigured;
+    // Whether to put the settings dialog in front of someone depends on
+    // whether there is anything to configure: an app autostarted at login
+    // that demands its API endpoint is the app not starting, and an app
+    // that demands it when the endpoint is already set is a nag.
+    plan.openSettings = !endpointConfigured;
     return plan;
 }
 

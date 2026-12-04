@@ -4,7 +4,7 @@ This is the user's actual first run: install, reboot, press the gesture —
 nobody started anything. It does not care WHO installed the entry, only that
 one exists before the reboot and that the session brings the process back:
 
-  Plasma  ~/.config/autostart/traduku.desktop       (E2E-2 answered Yes)
+  Plasma  ~/.config/autostart/traduku.desktop       (tray menu "Launch on Login")
   GNOME   /etc/xdg/autostart/traduku.desktop        (shipped by the package)
 
 Which DE shell to wait for comes from the profile, not from a hardcoded
@@ -17,7 +17,7 @@ before the reboot, the process must NOT be there afterwards.
 import time
 
 ENTRIES = ("/etc/xdg/autostart/traduku.desktop",           # the package's
-           "/home/vm/.config/autostart/traduku.desktop")   # the dialog's
+           "/home/vm/.config/autostart/traduku.desktop")   # the user's
 
 
 def _autostart_entries(vm):

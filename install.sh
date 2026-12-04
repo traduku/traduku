@@ -11,12 +11,10 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 cmake --install build --prefix "$PREFIX"
 
-# Make KService/knotifications find the app data in the user scope even
-# when the prefix is not in system paths.
-mkdir -p "$HOME/.local/share/knotifications6"
-cp -f traduku.notifyrc "$HOME/.local/share/knotifications6/"
+# Make the desktop entry findable in the user scope even when the prefix is
+# not in system paths.
 mkdir -p "$HOME/.local/share/applications"
-cp -f traduku.desktop "$HOME/.local/share/applications/"
+cp -f packaging/gnome/traduku.desktop "$HOME/.local/share/applications/"
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 
 # Workaround for a kwin packaging gap on some distros (e.g. CachyOS):

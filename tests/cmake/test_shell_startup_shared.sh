@@ -11,7 +11,8 @@
 # paid for exactly that: KDE had no headless branch (traduku --backend-info
 # aborted where GNOME answered), one shell printed one sound cue and stayed
 # quiet about the other two, the report said "wl-clipboard" after the user set
-# TRADUKU_TRAY/CLIPBOARD=x11.
+# TRADUKU_TRAY/CLIPBOARD=x11. The KDE shell has since been deleted (Tier 3) -
+# the gate keeps the rule that paid for it from returning.
 #
 # What is asked:
 #   1. the startup runs through lt::runShellStartup(), and the shell does not
@@ -30,7 +31,7 @@ set -u
 cd "${1:-.}" || exit 2
 
 status=0
-for main in src/app/windows/main.cpp src/app/kde/main.cpp src/app/gnome/main.cpp; do
+for main in src/app/windows/main.cpp src/app/gnome/main.cpp; do
     [ -f "$main" ] || { echo "missing shell: $main"; status=1; continue; }
 
     # 1. the shared prologue

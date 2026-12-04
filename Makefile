@@ -32,16 +32,13 @@ help: ## list the targets (this is the default)
 # ---------------------------------------------------------------- host side
 
 .PHONY: build
-build: ## compile both shells (kde + gnome), ~1 min cold, seconds warm
+build: ## compile the app (one Linux shell + the test suite), ~1 min cold, seconds warm
 	cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
 	cmake --build build
-	cmake -B build-gnome -G Ninja -DCMAKE_BUILD_TYPE=Release -DLT_SHELL=gnome >/dev/null
-	cmake --build build-gnome
 
 .PHONY: test
-test: ## ctest in both shells: the gate before any commit
+test: ## ctest: the gate before any commit
 	ctest --test-dir build --output-on-failure
-	ctest --test-dir build-gnome --output-on-failure
 
 .PHONY: install
 install: ## build + ctest + install to $HOME/.local (the HOST, not a VM)
@@ -49,7 +46,7 @@ install: ## build + ctest + install to $HOME/.local (the HOST, not a VM)
 
 .PHONY: selftest
 selftest: ## run the app's own headless self-check on this machine
-	QT_QPA_PLATFORM=offscreen ./build/src/app/kde/traduku --selftest
+	QT_QPA_PLATFORM=offscreen ./build/src/app/gnome/traduku --selftest
 
 # ---------------------------------------------------------------- guest side
 
@@ -95,7 +92,7 @@ shot: ## QMP screenshot of the VM (frames land in ~/vms/run/<vm>/shots/)
 
 .PHONY: clean
 clean: ## remove build trees and test caches (keeps packages and the guest)
-	rm -rf build build-gnome .pytest_cache tests/e2e/__pycache__ __pycache__
+	rm -rf build build-gnome build-x11 .pytest_cache tests/e2e/__pycache__ __pycache__
 	find . -name '*.pyc' -delete
 
 .PHONY: distclean

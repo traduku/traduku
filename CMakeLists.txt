@@ -38,63 +38,34 @@ include(GNUInstallDirs)
 # exist is a switch that eventually lies in --backend-info.
 if(WIN32)
     set(LT_BUILD_X11_DEFAULT OFF)
-    set(LT_BUILD_KDE_DEFAULT OFF)
 else()
     set(LT_BUILD_X11_DEFAULT ON)
-    set(LT_BUILD_KDE_DEFAULT ON)
 endif()
 option(LT_BUILD_X11 "Build the X11 (XI2/RECORD) passive hotkey backend" ${LT_BUILD_X11_DEFAULT})
-option(LT_BUILD_KDE "Build the KDE Platform backend and the tray application" ${LT_BUILD_KDE_DEFAULT})
 
 if(WIN32 AND LT_BUILD_X11)
     message(FATAL_ERROR
         "LT_BUILD_X11=ON on Windows: there is no X server to observe. The X11 "
         "layer is off there by default; do not turn it on.")
 endif()
-if(WIN32 AND LT_BUILD_KDE)
-    message(FATAL_ERROR
-        "LT_BUILD_KDE=ON on Windows: KNotification and KGlobalAccel have no "
-        "KDE session to talk to here (ROADMAP.md §7.2).")
-endif()
 
-# Which DE shell the `traduku` executable is (ROADMAP.md §2). One binary
-# name, one shell per build: two targets both called `traduku` would fail
-# CMake anyway, so the choice is made here and enforced in src/.
-#   auto  - KDE when the KF6 stack is present, GNOME otherwise
-#   kde   - require KF6, fail loudly if it is missing
-#   gnome - never look for KF6 (GNOME ships none; see ROADMAP.md §2)
-set(LT_SHELL "auto" CACHE STRING "Shell to build: auto|kde|gnome|windows")
-set_property(CACHE LT_SHELL PROPERTY STRINGS auto kde gnome windows)
-if(NOT LT_SHELL MATCHES "^(auto|kde|gnome|windows)$")
-    message(FATAL_ERROR
-        "LT_SHELL must be one of auto, kde, gnome, windows (got '${LT_SHELL}')")
-endif()
-if(WIN32 AND (LT_SHELL STREQUAL "kde" OR LT_SHELL STREQUAL "gnome"))
-    message(FATAL_ERROR
-        "LT_SHELL=${LT_SHELL} on Windows: that shell wires backends this OS "
-        "does not have (evdev and its udev rule, X RECORD, the FDO "
-        "notification service). Build the windows shell with "
-        "-DLT_SHELL=windows, or build this shell on Linux.")
-endif()
+# There used to be an LT_SHELL (auto|kde|gnome|windows) and an LT_BUILD_KDE
+# picking between a Plasma/KF6 shell and the GNOME shell. Tier 3 deleted the
+# KDE shell: the GNOME composition (Qt + D-Bus + exec) works on Plasma too, so
+# Linux builds one binary and Windows builds traduku.exe, chosen by OS.
 
-# Which tray the KDE shell shows (ROADMAP.md §2). The GNOME shell has
-# no KF6 to link, so it always uses QtTray; the value is validated and passed
-# through anyway, so a packaging typo fails at configure time in either
-# package rather than shipping the tray nobody tested.
-#   kde - KStatusNotifierItem (KF6), the historical default
-#   qt  - QSystemTrayIcon, the same code the GNOME shell runs
-# TRADUKU_TRAY overrides it per run so the comparison needs no rebuild.
-# Which tray a build starts with. "none" is for builds that must not put an
-# icon in the panel (kiosk, --translate-only image). There used to be a "kde"
-# value selecting KStatusNotifierItem; the Qt tray replaced it in Plasma and the
-# KDE one is deleted, so asking for it is now a configuration error - old
-# packaging recipes carry `-DLT_TRAY=kde` and must fail here, not silently ship
-# something else.
-set(LT_TRAY "qt" CACHE STRING "Tray implementation for the KDE shell: qt|none")
+# Which tray a build starts with (the implementation is QtTray on every
+# platform). "none" is for builds that must not put an icon in the panel
+# (kiosk, --translate-only image). There used to be a "kde" value selecting
+# KStatusNotifierItem; the Qt tray replaced it in Plasma and the KDE one is
+# deleted, so asking for it is now a configuration error - old packaging
+# recipes carry `-DLT_TRAY=kde` and must fail here, not silently ship
+# something else. TRADUKU_TRAY overrides it per run.
+set(LT_TRAY "qt" CACHE STRING "Tray implementation: qt|none")
 set_property(CACHE LT_TRAY PROPERTY STRINGS qt none)
 if(NOT LT_TRAY MATCHES "^(qt|none)$")
     message(FATAL_ERROR "LT_TRAY must be one of qt, none (got '${LT_TRAY}'). "
-        "The KDE (KStatusNotifierItem) tray was removed; both shells use the Qt "
+        "The KDE (KStatusNotifierItem) tray was removed; all shells use the Qt "
         "one, which registers with the same StatusNotifier hosts (Plasma, "
         "GNOME appindicator).")
 endif()
@@ -103,8 +74,8 @@ add_subdirectory(src)
 add_subdirectory(tests)
 
 # ---- install rules (used by the distro packages) --------------------------
-# The binary, its .desktop and notification data are installed by the shell
-# that was built (src/app/kde, src/app/gnome) - a GNOME build must not ship
-# KDE files, and one build contains exactly one shell (LT_SHELL).
+# The binary, its .desktop and the udev rule are installed by the shell that
+# was built (src/app/gnome, src/app/windows) - one build contains exactly one
+# shell, chosen by OS.
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME}
         OPTIONAL)

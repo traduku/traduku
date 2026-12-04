@@ -9,7 +9,7 @@ Select text, press **Ctrl+C twice** — get a translation in a pop-up window and
 
 - confidential and unlimited (when using a local AI)
 - runs on **Linux** (Arch/Debian/Ubuntu, X11/Wayland, KDE/GNOME) and **Windows**.
-- Call translation with double `Ctrl+C` (on Plasma, `Ctrl+Alt+C` as a fallback).
+- Call translation with double `Ctrl+C` (one gesture on every desktop).
 - Two-panes window that streams and re-translates as you edit.
 - Long texts are split into chunks by paragraphs and translated in parallel.
 - Sound notifications for start / finish / failure
@@ -28,10 +28,8 @@ Packages for each platform are on the [release page](https://github.com/traduku/
 
 | platform | package | install |
 |---|---|---|
-| Debian / Ubuntu, Plasma | `traduku_<ver>_amd64.deb` | `sudo apt install ./traduku_<ver>_amd64.deb` |
-| Debian / Ubuntu, GNOME | `traduku-gnome_<ver>_amd64.deb` | `sudo apt install ./traduku-gnome_<ver>_amd64.deb` |
-| Arch / CachyOS, Plasma | `traduku-<ver>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./traduku-<ver>-1-x86_64.pkg.tar.zst` |
-| Arch / CachyOS, GNOME | `traduku-gnome-<ver>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./traduku-gnome-<ver>-1-x86_64.pkg.tar.zst` |
+| Debian / Ubuntu | `traduku_<ver>_amd64.deb` | `sudo apt install ./traduku_<ver>_amd64.deb` |
+| Arch / CachyOS | `traduku-<ver>-1-x86_64.pkg.tar.zst` | `sudo pacman -U ./traduku-<ver>-1-x86_64.pkg.tar.zst` |
 | Windows portable | `traduku-<ver>-win64-portable.zip` | unzip anywhere, run `traduku.exe` |
 | Windows MSI | `traduku-<ver>-x64.msi` | install, run desktop shortcut |
 
@@ -67,25 +65,27 @@ Double-clicking `traduku.exe` starts the tray app — by design no window appear
 
 ## Native tools used in different OS
 
-| | Plasma (X11 / Wayland) | GNOME on Wayland | Windows 10/11 |
-|---|---|---|---|
-| gesture | XI2 raw · X RECORD helper (XWayland) | evdev `/dev/input/event*` | `WH_KEYBOARD_LL` hook |
-| shortcut fallback | KGlobalAccel (`Ctrl+Alt+C`) | none | none (the hook sees the literal Ctrl+C+C) |
-| clipboard | Qt (X11) · `wl-clipboard` | `wl-clipboard`, X11 selection on an X11 session | Qt (win32) |
-| notifications | KNotification | freedesktop D-Bus | tray balloon (`Shell_NotifyIcon`) |
-| tray | `QSystemTrayIcon` (SNI) | `QSystemTrayIcon` — needs an SNI host (pre-installed in Ubuntu) | `QSystemTrayIcon` |
-| autostart | `~/.config/autostart` | packaged `/etc/xdg/autostart` | `HKCU\…\CurrentVersion\Run` |
-| config | `~/.config/traduku/config.ini` | same | `%LOCALAPPDATA%\traduku\config.ini` |
-| sounds | freedesktop theme via `pw-play`/`paplay`/`aplay` | same | `%WINDIR%\Media\*.wav` via `QMediaPlayer` |
+One Linux binary for both desktops — the shell below "GNOME" is its historical
+name; every row works on Plasma as it does on GNOME.
 
-Consequences for the Gnome version:
+| | Linux (X11 / Wayland) | Windows 10/11 |
+|---|---|---|
+| gesture | evdev `/dev/input/event*`, X11/XWayland fallback (XI2 raw · X RECORD helper) | `WH_KEYBOARD_LL` hook |
+| clipboard | `wl-clipboard`, X11 selection on an X11 session | Qt (win32) |
+| notifications | freedesktop D-Bus | tray balloon (`Shell_NotifyIcon`) |
+| tray | `QSystemTrayIcon` (SNI) — needs an SNI host (Plasma and Ubuntu ship one) | `QSystemTrayIcon` |
+| autostart | packaged `/etc/xdg/autostart` | `HKCU\…\CurrentVersion\Run` |
+| config | `~/.config/traduku/config.ini` | `%LOCALAPPDATA%\traduku\config.ini` |
+| sounds | freedesktop theme via `pw-play`/`paplay`/`aplay` | `%WINDIR%\Media\*.wav` via `QMediaPlayer` |
+
+Consequences for Linux:
 1. `wl-clipboard` is needed to access the clipboard.
 2. permission is needed to listen the keyboard for the shortcut
     - solved as a `uaccess` udev rule - an ACL for Traduku (gone when the session ends).
     - check with `getfacl /dev/input/eventN` (expect `user:<you>:rw-`); the annotated rule is
   [`packaging/udev/70-traduku-uaccess.rules`](packaging/udev/70-traduku-uaccess.rules),
-3. The GNOME tray icon is drawn by a StatusNotifier host:
-    - Ubuntu ships one
+3. The tray icon is drawn by a StatusNotifier host:
+    - Plasma and Ubuntu ship one
     - Plain GNOME needs the `appindicator` shell extension enabled.
     - Without StatusNotifier host Traduku runs tray-less; everything else keeps working.
 
@@ -117,7 +117,6 @@ Windows), plain INI under `[General]`. Override order, highest first:
 | `ApiUrl` · `ApiKey` · `Model` | `http://localhost:11434/v1` · *(empty)* · `llama3.1` | the OpenAI-compatible endpoint (`<ApiUrl>/chat/completions`) |
 | `TargetLanguage` | from locale | destination language code |
 | `PressInterval` | `0.5` | seconds in which the second Ctrl+C counts |
-| `GlobalShortcut` | `Ctrl+Alt+C` | fallback shortcut (press twice) — Plasma only: it is registered through KGlobalAccel, and GNOME and Windows have no fallback |
 | `CopyResult` | `true` | put the translation back on the clipboard |
 | `AutoTranslate` · `AutoTranslateDelay` | `true` · `0.6` | re-translate the edited paragraphs after the source pane settles |
 | `MaxWholeTextChars` | `6000` | at or under this, one whole-text request (document mode) instead of per-chunk requests |
@@ -151,7 +150,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md);
 ## Build & test
 
 ```sh
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release   # -DLT_SHELL=gnome for the GNOME shell
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
 ./install.sh                                        # into ~/.local, incl. desktop data
@@ -164,11 +163,10 @@ code, content hashes own packages, so a target cannot go green on a stale
 artifact.
 
 **Build deps:** Qt 6.4+ (Core Gui Widgets Network Test Core5Compat DBus,
-Multimedia on Windows), CMake ≥ 3.21, C++17. The KDE shell adds KF6
-(Notifications, GlobalAccel, DBusAddons, Config); the X11 layer adds
-Xlib/XInput/XRecord (`x11`, `xtst`, `xi` dev packages). Both layers are
-switchable (`-DLT_BUILD_KDE=OFF`, `-DLT_BUILD_X11=OFF`); the GNOME shell links
-no KF6 at all, which is checked by `ldd` in the grid, not by a promise.
+Multimedia on Windows), CMake ≥ 3.21, C++17. The Linux shell adds
+Xlib/XInput/XRecord (`x11`, `xtst`, `xi` dev packages, switchable with
+`-DLT_BUILD_X11=OFF`) and nothing else — no KF6 is linked by any build, which
+is checked by `ldd` in the grid, not by a promise.
 
 **Windows:**
 
@@ -181,7 +179,7 @@ packaging/windows/build-portable.sh
 Qt 6.8.3 win64_mingw + MinGW 13.1. No PkgConfig, no X11, no
 KF6 — those layers are excluded by platform, and CMake says so rather than
 pretending they were not asked for. The suite size differs per OS by design:
-41 test rows build on Linux, 39 on Windows, plus 10 shell gates — 51 on Linux,
+40 test rows build on Linux, 39 on Windows, plus 10 shell gates — 50 on Linux,
 49 on Windows (`ctest -N` prints the list); 7 rows exist only on Linux (X11, evdev, XDG autostart, FDO), 5
 only on Windows (the real hook, the real registry hive).
 

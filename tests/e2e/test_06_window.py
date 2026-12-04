@@ -56,7 +56,7 @@ def test_window_appears_after_gesture(env):
 
     cur = vm.cursor()
     vm.clipset(SEED)
-    vm.double_ctrl_alt_c()
+    vm.double_ctrl_c()
     rc, _ = vm.wait_journal(cur, "translating", timeout=20, tick=0.2)
     assert rc == 0, "gesture produced no FRESH 'translating' journal line"
 

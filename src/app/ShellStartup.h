@@ -34,7 +34,6 @@ struct ShellHooks
     QString shell;                    ///< "gnome" | "kde" | "windows"
     QString version;                  ///< the shell target's LT_VERSION
     bool onWindows = false;           ///< which OS's missing variables to name
-    bool widgetsAlways = false;       ///< KDE: a QApplication for every mode
     /// Can Qt pick a platform integration here? Defaults to
     /// qtCanPickAPlatform(); Windows answers with the window station.
     std::function<bool()> canPickPlatform;

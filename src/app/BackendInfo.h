@@ -24,7 +24,7 @@ struct HotkeyAttempt
 /// greppable by tests/e2e.
 struct BackendReport
 {
-    QString shell;            // "gnome" | "kde"
+    QString shell;            // "gnome" (the Linux shell) | "windows"
     QString sessionType;      // "wayland" | "x11"
     QString desktop;          // $XDG_CURRENT_DESKTOP
     QString clipboard;        // IClipboard::backendName()

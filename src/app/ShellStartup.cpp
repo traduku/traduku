@@ -64,7 +64,7 @@ ShellStartup runShellStartup(const ShellHooks &hooks, int &argc, char **argv)
     // Widgets need QApplication, and one cannot be created after a
     // QGuiApplication, so the choice is made from argv before the first app
     // object exists (AppFlavour.h).
-    const bool widgets = hooks.widgetsAlways || needsWidgets(argvList);
+    const bool widgets = needsWidgets(argvList);
     st.app.reset(widgets
                      ? static_cast<QCoreApplication *>(new QApplication(argc, argv))
                      : static_cast<QCoreApplication *>(new QGuiApplication(argc, argv)));
