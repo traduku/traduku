@@ -58,7 +58,7 @@ Analyzed: 13,453 lines of src/, 13,663 of tests/, 4,653 of tools/, 967 of CMake,
  schedule in CI, or delete it — I won't choose for you. The container gate (ctest over Xvfb + --selftest) is the cheap
  replacement, not the equivalent.
 
- Tier 4 — the prose layer  (done, commit 1ab235b: ARCHITECTURE rewritten to match the code, AppFlavour.h 287->183 lines, README's false Ctrl+Alt+C fallback claim fixed, ROADMAP's dead `git show HEAD:` pointer fixed, orphaned includes removed. Comment share of src/ is unchanged at 21%: the essays that remain are measured bug histories, and cutting them is a loss, not a saving.)
+ Tier 4 — the prose layer  (done, commit c071302: ARCHITECTURE rewritten to match the code, AppFlavour.h 287->183 lines, README's false Ctrl+Alt+C fallback claim fixed, ROADMAP's dead `git show HEAD:` pointer fixed, orphaned includes removed. Comment share of src/ is unchanged at 21%: the essays that remain are measured bug histories, and cutting them is a loss, not a saving.)
 
  - ARCHITECTURE.md is stale and says so confidently. It documents the Wayland clipboard as org.kde.KClipboard D-Bus +
    wlr + raw wl_data_device + portal; the code is wl-paste/wl-copy (65-line header). It lists a KdeTray that doesn't
