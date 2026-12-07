@@ -183,7 +183,7 @@ write_files:
         # A GNOME has no StatusNotifier host of its own: without the
         # appindicator extension nothing ever draws a tray icon, and
         # tests/e2e/test_04 would have nothing to assert (the app runs
-        # tray-less by design - ROADMAP.md §2). Enabling it has to happen
+        # tray-less by design). Enabling it has to happen
         # HERE, not in the test: gnome-shell scans the extension directories
         # at boot, so a package installed under a running shell is invisible
         # to it - "gnome-extensions enable" then answers "Extension does not

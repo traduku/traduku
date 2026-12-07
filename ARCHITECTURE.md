@@ -292,8 +292,6 @@ they drift (both had already drifted once, silently, from each other).
 
 ## Roadmap
 
-The plan, the open questions and the measured reasons behind the platform
-choices live in [ROADMAP.md](ROADMAP.md) — one file, deliberately not spread
-over plan/pipeline/stage documents. Architecture lives here and does not
-track progress: when a decision here stops matching the code, the code is
-wrong.
+The measured reasons behind the platform choices live in the comments of the
+code they chose. Architecture lives here and does not track progress: when a
+decision here stops matching the code, the code is wrong.

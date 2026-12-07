@@ -1,4 +1,4 @@
-"""Grid access for the traduku E2E suite (see ROADMAP.md §6).
+"""Grid access for the traduku E2E suite.
 
 Host-side helper: SSH into a grid VM (QEMU, port 2200+idx) + QMP virtual
 keyboard/screenshots through tools/vms/vmctl.sh (docker exec, the QMP socket
@@ -538,7 +538,7 @@ print(s);
         self.wait_journal(cur, tag, timeout=10, tick=0.2)
         return self.journal_after(cur, grep=tag)[1]
 
-    # ---- window list: three desktops, three truths (ROADMAP.md §4.1) -----
+    # ---- window list: three desktops, three truths -----
     def session_type(self):
         """wayland | x11 | '' — what the *graphical session* is, read from the
         env captured off the compositor, not from the app's QPA plugin."""

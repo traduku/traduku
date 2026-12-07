@@ -34,7 +34,7 @@ private slots:
     /// looked at the player 250 ms after play() and found it still buffering:
     /// by then the cue it was loading had a quarter of a second of audio in it,
     /// which is the whole cue. That is the second of the two reasons the start
-    /// chime was silent (ROADMAP.md §7.8 item 2); the first is a player with no
+    /// chime was silent; the first is a player with no
     /// audio output at all, pinned in tst_winsound.
     ///
     /// The product's answer is to pay the cost where it is free: a tray app

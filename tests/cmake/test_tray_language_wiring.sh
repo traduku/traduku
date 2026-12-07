@@ -4,7 +4,7 @@
 # Why a gate and not a test. The tray's "Translate To" fires
 # ITrayBackend::targetLanguagePicked, and a pick has a consequence: the
 # destination language is saved and the text in the window is translated into
-# it (ROADMAP.md §7.8 item 4). That consequence lives in ONE place,
+# it. That consequence lives in ONE place,
 # AppController::pickTargetLanguage, and it is reached by a connect in each
 # shell. The shells are separate .cpp files, and the compiler checks none of
 # them against the others: a shell can create a QtTray, wire

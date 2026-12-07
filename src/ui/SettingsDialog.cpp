@@ -72,7 +72,7 @@ SettingsDialog::SettingsDialog(Settings *settings, QWidget *parent)
     // carried one bit, so the request "let me hear the answer arrive, not every
     // keypress" had no control to express it - and on Windows the balloon has a
     // voice of its own, which makes that the common request rather than a
-    // niche one. ROADMAP.md §7.8, hand walk of 2026-11-09.
+    // niche one. Found in the hand walk of 2026-11-09.
     auto *soundStart = new QCheckBox(QStringLiteral("Play sound on translation start"), this);
     soundStart->setObjectName(QStringLiteral("m_soundsOnStart"));
     form->addRow(QString(), soundStart);

@@ -9,7 +9,7 @@ add_subdirectory(platform/qt)
 # wl-clipboard talks to a compositor, evdev to /dev/input, FDO notifications to
 # a session bus, X11 to an X server. None of those exist on Windows, and
 # asking for them there is not "a disabled feature", it is a different machine
-# (ROADMAP.md §7.1). The Windows equivalents live in platform/win.
+#. The Windows equivalents live in platform/win.
 if(NOT WIN32)
     add_subdirectory(platform/wl)
     add_subdirectory(platform/fdo)
@@ -21,10 +21,10 @@ endif()
 # executed on Windows, which is one machine and no CI.
 add_subdirectory(platform/win)
 
-# ---- which shell builds the `traduku` executable (ROADMAP.md §2) ---
+# ---- which shell builds the `traduku` executable ---
 # Linux has one shell (app/gnome is its historical name): it runs on GNOME and
 # on Plasma over Qt + D-Bus + exec, with no KF6 anywhere. The KDE shell, the
-# KF6 probe and LT_SHELL were deleted in Tier 3 of REFACTOR_PLAN.md.
+# KF6 probe and LT_SHELL went with it.
 if(LT_BUILD_X11)
     pkg_check_modules(X11 REQUIRED IMPORTED_TARGET x11 xtst xi)
     add_subdirectory(platform/x11)

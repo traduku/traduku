@@ -59,7 +59,7 @@ struct SelfTestRow
     QString what;   ///< printed after PASS/FAIL, so it has to name the thing
     bool ok = false;
     /// A row that does not apply here, with the reason. Skipped is not
-    /// silently deleted, and it is not green either (ROADMAP.md §4.5b).
+    /// silently deleted, and it is not green either.
     QString skipReason;
 };
 

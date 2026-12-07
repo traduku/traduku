@@ -25,7 +25,7 @@ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS ${LT_QT_COMPONENTS})
 # the first Windows configure die in FindPkgConfig before CMake had said a
 # word about the port - the worst kind of first error: it names a tool, not a
 # decision. X11 is off on Windows, so the dependency is now taken where it is
-# needed (ROADMAP.md §7 W0).
+# needed.
 if(NOT WIN32)
     find_package(PkgConfig REQUIRED)
 endif()

@@ -8,7 +8,7 @@
   one that appears in "Installed apps", can be deployed by an enterprise
   installer, gets repaired and uninstalled from the Settings page, and is the
   form most people expect software to arrive in. One staging tree feeds both
-  (packaging/windows/build-portable.sh fills it, this file wraps it).
+  (packaging/windows/build.ps1 fills it, this file wraps it).
 
   WHAT THIS FILE DECIDES, because an installer is a list of decisions and each
   one is a bug if it is left implicit:
@@ -20,7 +20,7 @@
   * the MinGW and Qt runtimes are files in the payload, listed by the harvest,
     not merge modules. There is no VC++ redist to chain: the app is built with
     MinGW, whose runtime DLLs ship inside (the same three files the portable
-    zip carries, named in deploy-runtime.sh). A "prerequisite" for a Qt/MinGW
+    zip carries, named in build.ps1). A "prerequisite" for a Qt/MinGW
     app would be a dependency on a machine that has nothing to do with this one.
   * the config file is not touched by uninstall. traduku writes
     %LOCALAPPDATA%\traduku\config.ini (the API key, the model, the language,
@@ -38,7 +38,7 @@
     build (Id="*"), which is what makes a version install over the old one
     instead of sitting next to it.
 
-  Built by packaging/windows/build-msi.sh, which harvests the file list from
+  Built by packaging/windows/build.ps1, which harvests the file list from
   the staging tree with heat.exe (no file names are written here - a package
   whose file list is maintained by hand is a package that ships yesterday's
   list) and verifies the result by reading the installer database back.
@@ -69,7 +69,7 @@
         <!-- One file on the release page. A package whose cabinet is a sibling
            is the classic MSI footgun: copy the .msi without the .cab and the
            install fails at the first file, on the user's machine, after the
-           progress bar started. build-msi.sh reads the Media table back to
+           progress bar started. msi-inspect.ps1 reads the Media table back to
            prove the cabinet is embedded. -->
         <MediaTemplate EmbedCab="yes" />
 
@@ -119,7 +119,7 @@
 
         <UIRef Id="WixUI_Minimal" />
         <!-- The licence dialog shows the licence the repository ships, as
-             RTF. build-msi.sh converts packaging's LICENSE (GPL-3.0-or-later)
+             RTF. build.ps1 converts the repository's LICENSE (GPL-3.0-or-later)
              into RTF at build time: a dialog that shows a summary instead of
              the licence is a dialog that argues with the licence. -->
         <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />

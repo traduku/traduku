@@ -1,5 +1,5 @@
 /*
-    QtTray: QSystemTrayIcon presence for both shells (ROADMAP.md §2).
+    QtTray: QSystemTrayIcon presence for both shells.
 
     Measured, not assumed: Qt's tray on Wayland is Qt's own generic DBus SNI
     client (libQt6Gui: QDBusTrayIcon + StatusNotifierItemAdaptor), present from

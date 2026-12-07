@@ -214,8 +214,8 @@ add_test(NAME versions_agree
                  ${CMAKE_SOURCE_DIR})
 
 # Nothing under packaging/ may be invisible to git: .gitignore's build-* used to
-# have no anchor and swallowed build-portable.sh, which kept "the release script"
-# a file that existed on one machine. See the script's header.
+# have no anchor and swallowed the Windows release script, which kept "the
+# release script" a file that existed on one machine. See the script's header.
 add_test(NAME packaging_tracked
          COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_packaging_tracked.sh
                  ${CMAKE_SOURCE_DIR})
@@ -266,56 +266,22 @@ add_test(NAME shell_startup_shared
 set_tests_properties(shell_startup_shared PROPERTIES TIMEOUT 120
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
 
-# The 0.4.0 Windows release shipped an archive that no Windows user could open:
-# bsdtar wrote `./`-prefixed members, bsdtar read them back happily, and zipfldr
-# (Explorer, "Extract All") called the package invalid. The gate packs through
-# the real writer, checks with the reader's rules - including zipfldr on
-# Windows - and requires that the shipped layout is refused. See the script.
-add_test(NAME portable_zip
-         COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_portable_zip.sh
-                 ${CMAKE_SOURCE_DIR})
-set_tests_properties(portable_zip PROPERTIES TIMEOUT 600
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
-
-# The Windows installer, and the checks that read it: candle/light/heat build a
-# package from the staging tree, msi-inspect.ps1 reads it back through msi.dll,
-# and three deliberate mutants (a cabinet that is not embedded, a shortcut that
-# cannot be declined, a payload with one plugin missing) must be refused - the
-# rule portable_zip learned the hard way, that a gate which cannot reproduce
-# the incident is measuring its own optimism. It skips, with the reason, on a
-# machine that is not Windows, has no WiX, or has no staged tree; the install
-# round-trip needs elevation and build-msi.sh says so when it cannot run it.
-add_test(NAME msi
-         COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_msi.sh
-                 ${CMAKE_SOURCE_DIR})
-set_tests_properties(msi PROPERTIES TIMEOUT 900
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
-
 # No check may write the settings of the account that runs it: every call site
-# that *runs* traduku has to use the program's own isolation switch
-# ($TRADUKU_CONFIG, via packaging/windows/run-isolated.sh), proven three ways -
-# the shipped tree, a control tree that violates the rule, and the real binary
-# naming a sentinel endpoint it was given. The accident it records is ROADMAP.md
-# §7.8 item 7: a packaging run replaced a configured install's settings with the
-# mock values it was testing with, and every check in that run was green.
+# that *runs* traduku has to set the program's own isolation switch
+# ($TRADUKU_CONFIG), proven three ways - the shipped tree, a control tree that
+# violates the rule, and the real binary naming a sentinel endpoint it was
+# given. The accident it records: a packaging run
+# replaced a configured install's settings with the mock values it was testing
+# with, and every check in that run was green.
 add_test(NAME selftest_isolation
          COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_selftest_isolation.sh
                  ${CMAKE_SOURCE_DIR})
 set_tests_properties(selftest_isolation PROPERTIES TIMEOUT 300
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
 
-# The installer end-to-end: install the package, make the *installed* program
-# translate against tools/mock-openai.py, uninstall it, and then prove the row
-# can see a broken package - the two-file mutant must fail to install, and the
-# translate stage must fail with no server behind its port. A per-machine .msi
-# needs an elevated token: CI Windows runners have one, so the row executes
-# there; a developer shell does not, and the row prints the skip, the reason and
-# the command that runs it for real (ROADMAP.md §7.4, §7.8 items 5-7).
-add_test(NAME msi_e2e
-         COMMAND ${BASH_PROGRAM} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_msi_e2e.sh
-                 ${CMAKE_SOURCE_DIR})
-set_tests_properties(msi_e2e PROPERTIES TIMEOUT 1800
-    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${_bash_dir}")
+# The Windows artifacts (the portable zip and the .msi) are built and checked on
+# Windows by packaging/windows/build.ps1: zipfldr, msi.dll, WiX and windeployqt
+# all live there, so there is nothing for a ctest row to measure here.
 
 # selftest --live must use the config file it was handed (--config), not the
 # user's default path
@@ -353,7 +319,7 @@ if(NOT WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
-# W2 (ROADMAP.md §7.2): the Windows layer.
+# W2: the Windows layer.
 #
 # The suites below run on every platform on purpose. Each of them tests a
 # *decision* - which VK codes make a gesture, what a Run value has to hold, when

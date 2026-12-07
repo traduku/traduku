@@ -22,7 +22,7 @@ class DoublePressDetector;
  * `WH_KEYBOARD_LL` is the only channel that sees the literal Ctrl+C+C without
  * taking it away from the application being typed into - `RegisterHotKey`
  * would *own* the combination, and "press Ctrl+C twice" is a combination every
- * copy in the world already uses (ROADMAP.md §7.2). It is the Windows twin of
+ * copy in the world already uses. It is the Windows twin of
  * reading /dev/input instead of EVIOCGRAB, for the same reason.
  *
  * The installer is injected. That is not decoration: it is what lets

@@ -1,7 +1,7 @@
 """Session fixtures for the traduku GUI grid tests.
 
 TRADUKU_VM selects the grid VM (default arch-kde — the program's native
-environment, KDE Plasma Wayland, see ROADMAP.md §6).
+environment, KDE Plasma Wayland).
 """
 import os
 import re
@@ -90,8 +90,7 @@ def ensure_sni_host(vm):
     """Make the panel able to show an SNI item, or say exactly why it cannot.
 
     GNOME ships no StatusNotifier host of its own: the icon exists only with
-    the appindicator extension (ROADMAP.md §2 - which is why the .deb only
-    `Suggests:` it). mkvm.sh enables it for the vm user through a dconf
+    the appindicator extension. mkvm.sh enables it for the vm user through a dconf
     default; this covers a guest built before that commit. Enabling is not
     enough by itself - gnome-shell scans the extension directories at boot,
     so `gnome-extensions enable` on a shell that never saw the directory

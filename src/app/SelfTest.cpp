@@ -39,8 +39,7 @@ struct Runner
     /// A row that does not apply on this machine is said so, not deleted.
     /// `--selftest` doubles as the document a user reads to learn what was
     /// checked, and a line that is simply absent is indistinguishable from a
-    /// line that was never written (ROADMAP.md §4.5b: a skip carries its
-    /// reason, it does not carry silence).
+    /// line that was never written.
     void skip(const QString &what, const QString &why)
     {
         out << "SKIP  " << what << " - " << why << '\n';

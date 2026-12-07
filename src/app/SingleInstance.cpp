@@ -13,7 +13,7 @@ namespace lt {
 namespace {
 
 /// dev.traduku.Traduku - a reverse-DNS name, no org.kde.* outside the KDE
-/// shell (ROADMAP.md §2).
+/// shell.
 QString busNameFor(const QString &id)
 {
     QString pretty = id;

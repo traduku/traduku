@@ -1,4 +1,4 @@
-# The Windows layer (ROADMAP.md §7.2).
+# The Windows layer.
 #
 # Half of it compiles everywhere, and that is not an accident to preserve: the
 # gesture decision, the Run-key rules, the notification counters, the session

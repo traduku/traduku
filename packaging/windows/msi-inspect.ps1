@@ -3,7 +3,7 @@
 #
 # Why read it back at all: candle and light exit 0 when they compiled my XML,
 # not when the resulting database installs the thing I meant. The 0.4.0 zip
-# lesson (ROADMAP.md §7.8 item 5) is the reason this file exists - a package
+# lesson is the reason this file exists - a package
 # checked only by the tool that wrote it is checked by that tool's optimism,
 # and the reader has to be somebody else. Here the reader is msi.dll: the same
 # engine that will run on the user's machine, asked questions about tables,
@@ -12,8 +12,8 @@
 # two products both called traduku).
 #
 # Nothing here needs administrator rights: OpenDatabase(path, 0) is a read-only
-# open of a file. The install itself is a different check, in build-msi.sh, and
-# that script says out loud when it cannot run it.
+# open of a file. The install itself is a different check, in
+# test-msi-install.ps1, and build.ps1 says out loud when it cannot run it.
 #
 # The numbers in this file come from a dump of a real package, not from a
 # header. Two of them cost me a debugging round each, so they are recorded:
@@ -95,7 +95,7 @@ else {
     }
 
     # The runtime, by name: what a Qt/MinGW app dies without, one line each.
-    # These are the same files check-portable-zip.sh insists on for the zip,
+    # These are the same files build.ps1 insists on for the zip,
     # for the same reason - "installs fine, never starts" is a package failure.
     foreach ($need in @('traduku.exe','Qt6Core.dll','Qt6Gui.dll','Qt6Widgets.dll','Qt6Network.dll',
                         'Qt6Multimedia.dll','libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll')) {

@@ -65,7 +65,7 @@ QString resolveXauthority(const QString &display);
  * where Qt's own clipboard sees nothing.
  *
  * Why not QClipboard: a wayland session gives a background client no data
- * offer at all, so Qt reads an empty clipboard (measured, ROADMAP.md §2).
+ * offer at all, so Qt reads an empty clipboard (measured on GNOME 50).
  * The X client inside that session - XWayland - is a normal X client, and
  * there the ICCCM protocol works for a process that never had focus:
  * XGetSelectionOwner to see who owns it, XConvertSelection to ask them, and

@@ -4,12 +4,11 @@ The app registers an SNI item; the desktop's watcher lists it and the item
 itself says who it is. D-Bus is the machine-checkable signal, the screenshot
 is the visual record.
 
-Desktop-aware on purpose (ROADMAP.md §4.1: this test used to know only
-Plasma). The watcher name is the same on both - Plasma's own tray host and
+Desktop-aware on purpose. The watcher name is the same on both - Plasma's own tray host and
 GNOME's appindicator extension both own org.kde.StatusNotifierWatcher - but
 only one of them is guaranteed to exist: a GNOME without the extension has
 no host at all, and the app runs tray-less there by design (the .deb only
-`Suggests:` the extension, ROADMAP.md §2). Without a host the test SKIPs
+`Suggests:` the extension). Without a host the test SKIPs
 with the reason conftest.ensure_sni_host() measured; it never passes by
 asserting nothing.
 

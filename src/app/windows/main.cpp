@@ -17,7 +17,7 @@
 //
 // What is deliberately NOT here: a second clipboard reader, a second gesture
 // state machine, a second CLI, a second selftest. Those exist once, above this
-// file, and the gate in ROADMAP.md §7 W5 is what keeps that true.
+// file, and the test suite is what keeps that true.
 
 #include "app/AppController.h"
 #include "app/AppFlavour.h"
@@ -62,8 +62,7 @@ namespace {
 
 /// The gesture, started for real. `--backend-info` has to be able to say
 /// "installed" rather than "this build is supposed to install a hook", so the
-/// probe runs the same start()/stop() the app runs (ROADMAP.md §4.1b: the
-/// report is produced by the decision, not written beside it).
+/// probe runs the same start()/stop() the app runs.
 struct GestureSetup
 {
     std::unique_ptr<WinHotkeyBackend> hook;
@@ -360,8 +359,7 @@ int main(int argc, char **argv)
 
     // ---- first run ------------------------------------------------------
     // Nothing was installed and no Run value exists, so this is the shell that
-    // has to ASK (ROADMAP.md §7.5, question 2 answered as "ask", the Plasma
-    // rule): no login entry is written without a yes, and the greeting is the
+    // has to ASK: no login entry is written without a yes, and the greeting is the
     // one moment a user learns that Ctrl+C twice is the whole interface.
     QTimer::singleShot(0, app.get(), [&]() {
         if (settings.firstRunDone()) {

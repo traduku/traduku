@@ -9,7 +9,7 @@ one exists before the reboot and that the session brings the process back:
 
 Which DE shell to wait for comes from the profile, not from a hardcoded
 `pgrep kwin_wayland` — that line is why this test was red on a GNOME guest
-for a reason that had nothing to do with autostart (ROADMAP.md §4.1).
+for a reason that had nothing to do with autostart.
 
 Red check (verified during development): with every autostart entry removed
 before the reboot, the process must NOT be there afterwards.

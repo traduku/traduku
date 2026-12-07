@@ -4,8 +4,7 @@
 // Everything in tst_wingesture.cpp is a described machine. This one asks the
 // machine, and if the machine is not there (a service session, an ssh logon, a
 // CI box with no desktop) it says so out loud - a skip that carries the reason
-// and the measurement, not a timeout (ROADMAP.md §4.5b: skip by product
-// condition, never by waiting).
+// and the measurement, not a timeout.
 
 #include <QtTest>
 #include <QSignalSpy>
