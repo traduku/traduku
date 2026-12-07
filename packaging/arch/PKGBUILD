@@ -7,7 +7,7 @@
 # on Plasma, so `ldd /usr/bin/traduku` shows no KF6 on any desktop.
 pkgbase=traduku
 pkgname=(traduku)
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc='Clipboard translator powered by any OpenAI-compatible LLM (streaming)'
 arch=('x86_64')

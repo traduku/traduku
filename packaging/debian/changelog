@@ -1,3 +1,28 @@
+traduku (0.4.1-1) unstable; urgency=medium
+
+  * One Linux shell. The KDE shell is deleted: it had stopped compiling, and
+    the single remaining binary needs no KF6 (tray, notifications and
+    single-instance are plain D-Bus, the gesture is /dev/input with the uaccess
+    rule plus the X11/XWayland fallback, the clipboard is wl-clipboard), so it
+    serves Plasma as it always did. The split traduku-kde packages are gone with
+    it, and the three shells share one startup sequence and one set of
+    --backend-info rows.
+  * Windows packaging is one PowerShell script: packaging/windows/build.ps1
+    builds, stages once, writes the portable zip and the .msi from that one
+    tree, and reads both back with the tools a user has (zipfldr extracts and
+    the extracted tree runs --selftest with no Qt on PATH; msi-inspect.ps1 reads
+    the package through msi.dll). The six bash wrappers it replaces called those
+    readers from Linux, where they do not exist.
+  * A traduku that is already running is named (pid and path) and the build
+    stops: it holds the staged exe open, and being single-instance it makes
+    every --selftest in the packaging run answer nothing.
+  * This release publishes Windows binaries only. The 0.4.0 .deb and
+    .pkg.tar.zst on the v0.4 page are the current Linux artifacts; building
+    0.4.1 from source here works and is what the grid tests, no 0.4.1 Linux
+    package was built for this release.
+
+ -- Traduku contributors <dev@localhost>  Mon, 07 Dec 2026 22:14:42 +0100
+
 traduku (0.4.0-1) unstable; urgency=medium
 
   * Windows 10/11 is a platform this app ships for. traduku.exe is built GUI

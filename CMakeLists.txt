@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(traduku VERSION 0.4.0 DESCRIPTION
+project(traduku VERSION 0.4.1 DESCRIPTION
     "Clipboard translator powered by any OpenAI-compatible LLM (streaming)"
     LANGUAGES CXX)
 
