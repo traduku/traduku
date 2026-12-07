@@ -19,9 +19,8 @@
 # refuses without it, rather than reporting a red row from a test that never
 # measured anything).
 #
-# Run elevated. build-msi.sh calls it when the shell is elevated and prints the
-# skip with its reason when it is not; --prompt-uac there asks Windows for the
-# elevation, which is the right thing on a desktop and the wrong thing in CI.
+# Run elevated. build.ps1 calls it when the shell is elevated and prints the
+# skip with its reason when it is not.
 #
 # Usage: test-msi-install.ps1 -Msi <path> [-MockPort N] [-NoTranslate] [-KeepLogs] [-Quiet]
 
@@ -34,8 +33,8 @@ param(
     [switch]$Quiet
 )
 
-# Path separator, asked of the runtime rather than typed: this script is run by
-# build-msi.sh from a shell that mixes MSYS and Windows paths, and the one
+# Path separator, asked of the runtime rather than typed: this script is run
+# from a shell that mixes MSYS and Windows paths, and the one
 # literal that was hard-coded here pointed at tools\mock-openai.py by
 # concatenating a variable that did not exist - it resolved to "tools" + "" +
 # "mock-openai.py" and the stage reported "no mock server" on a machine that
@@ -113,8 +112,8 @@ Ok "traduku.exe is in the install dir"
 #
 # And no user settings: --selftest writes %LOCALAPPDATA%\traduku\config.ini,
 # so the run gets a throwaway APPDATA/LOCALAPPDATA. A check that edits the
-# configuration of the machine it is checking is not a check (ROADMAP.md
-# §7.8 item 7 - on 2026-11-15 one of these runs replaced a configured install
+# configuration of the machine it is checking is not a check: on 2026-11-15 one
+# of these runs replaced a configured install
 # with the mock values it was testing with).
 $systemRoot = [Environment]::GetEnvironmentVariable('WINDIR')
 $purePath = (Join-Path $systemRoot 'System32') + ';' + $systemRoot

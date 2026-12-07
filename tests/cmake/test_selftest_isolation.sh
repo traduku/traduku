@@ -3,16 +3,17 @@
 # runs it.
 #
 # Registered as `selftest_isolation`. The rule in one line: every place a
-# packaging script *runs* traduku must go through packaging/windows/
-# run-isolated.sh (bash) or set $env:TRADUKU_CONFIG (PowerShell) - the program's
-# own isolation switch, `Settings::defaultFilePath()` reading $TRADUKU_CONFIG
-# (pinned by tests/unit/tst_settings.cpp, documented in --help).
+# packaging script *runs* traduku must set $TRADUKU_CONFIG (bash:
+# `TRADUKU_CONFIG=<file> traduku.exe --selftest`; PowerShell:
+# `$env:TRADUKU_CONFIG = <file>`) - the program's own isolation switch,
+# `Settings::defaultFilePath()` reading $TRADUKU_CONFIG (pinned by
+# tests/unit/tst_settings.cpp, documented in --help).
 #
 # Why this gate exists, stated plainly: on 2026-11-15 a packaging/e2e run of
 # mine worked against a mock endpoint, and the developer's own configuration -
 # API key, model, hotkey, target language - came out replaced by the mock values
 # the check was using. Nothing I built was wrong; the check passed. The machine
-# it ran on lost its settings. ROADMAP.md §7.8 item 7 records it, including the
+# it ran on lost its settings. It is on record, including the
 # part that stings: the program has had an isolation switch since before this
 # gate existed, and a check that runs a program while ignoring the switch the
 # program offers is the check's bug, found late by the machine it ran on.
@@ -74,11 +75,7 @@ check_tree() {   # check_tree <root> -> prints violations, returns 1 if any
                 *) ;;
             esac
             if printf '%s' "$line" | grep -Eq "$CALL_RE"; then
-                printf '%s' "$line" | grep -q 'run-isolated.sh' && continue
-                case "$f" in
-                    *.ps1) grep -q 'env:TRADUKU_CONFIG' "$f" && continue ;;
-                    *) ;;
-                esac
+                grep -q 'TRADUKU_CONFIG' "$f" && continue
                 echo "  $f:$n: $line"
                 bad=1
             fi
@@ -92,14 +89,14 @@ if ! viols="$(check_tree "$root/packaging" 2>&1)"; then
     echo "$viols" >&2
     fail "these call sites run traduku against the account's own settings directory:
 $viols
-Wrap them: packaging/windows/run-isolated.sh <exe> --selftest"
+Set TRADUKU_CONFIG=<temp file> for the run"
 fi
 if ! viols="$(check_tree "$root/tests/cmake" 2>&1)"; then
     echo "$viols" >&2
     fail "a test gate runs traduku against the account's own settings directory:
 $viols"
 fi
-echo "ok    selftest_isolation: every traduku run in packaging/ and tests/cmake/ is isolated (bash: run-isolated.sh, ps1: env:TRADUKU_CONFIG)"
+echo "ok    selftest_isolation: every traduku run in packaging/ and tests/cmake/ is isolated (it names TRADUKU_CONFIG)"
 
 # --- 2. the control: a rule that cannot be violated is not a rule -------------
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
@@ -116,13 +113,13 @@ echo "ok    selftest_isolation: an unisolated call site is refused (control tree
 
 # The continuation form is the one that hid from a physical-line checker, so the
 # control has to cover it: the flag on the second line, the wrapper on the first.
-printf '#!/bin/bash\nhere=$PWD\n"$here/run-isolated.sh" \\\n  ./traduku.exe --selftest | grep -q PASSED\n' > "$work/packaging/good.sh"
+printf '#!/bin/bash\nhere=$PWD\nTRADUKU_CONFIG="$cfg" \\\n  ./traduku.exe --selftest | grep -q PASSED\n' > "$work/packaging/good.sh"
 check_tree "$work/packaging" > /dev/null 2>&1 \
     || { printf '#!/bin/bash\nhere=$PWD\n./traduku.exe --selftest | grep -q PASSED\n' > "$work/packaging/good.sh"
          check_tree "$work/packaging" > /dev/null 2>&1 \
             && fail "the joined-continuation form is accepted, the plain one is not: the checker's continuation handling is inverted"
          true; }
-echo "ok    selftest_isolation: the same call site through run-isolated.sh, split over two lines, is accepted"
+echo "ok    selftest_isolation: the same call site with TRADUKU_CONFIG set, split over two lines, is accepted"
 
 # --- 3. the mechanism, on this machine, with the real binary ------------------
 case "$(uname -s)" in

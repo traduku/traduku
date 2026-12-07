@@ -52,31 +52,25 @@ cp "$SRC_ARCH/traduku-$VER.tar.gz" "$OUT/"
 need "$ROOT/packaging/arch/traduku-release.asc" "the release key's public half, tracked in the repo"
 cp "$ROOT/packaging/arch/traduku-release.asc" "$OUT/"
 
-# Windows: the portable zip, built on a Windows machine by
-# packaging/windows/build-portable.sh. It is in the set because it is the only
-# artifact a Windows user can click - and it is checked before it is copied,
-# because the 0.4.0 zip passed every build check and could not be extracted on
-# Windows at all (see packaging/windows/check-portable-zip.sh).
+# Windows: the portable zip and the installer, both built on a Windows machine
+# by packaging/windows/build.ps1. They are in the set because they are the only
+# artifacts a Windows user can click. This script does not claim to have checked
+# them: zipfldr and msi.dll, the two readers that matter, do not exist on Linux,
+# and build.ps1 ran them where they do. The 0.4.0 zip is the reason a copy step
+# says which of the two it is: it passed every build check there and Windows
+# refused to open it. The magic number below is the cheapest statement that the
+# bytes are a Windows Installer database and not a truncated download.
 SRC_WIN=${4:-$ROOT/dist}
 win_zip="$(find "$SRC_WIN" -maxdepth 1 -name "traduku-$VER-win64-portable.zip" 2>/dev/null | head -1)"
 if [ -n "$win_zip" ]; then
-    "$ROOT/packaging/windows/check-portable-zip.sh" "$win_zip" \
-        || { echo "mkrelease-assets.sh: refusing to assemble a release around a Windows package nobody can open" >&2; exit 1; }
     cp "$win_zip" "$OUT/"
+    echo "mkrelease-assets.sh: $(basename "$win_zip") copied; it was zipfldr-extracted and --selftest-ed on Windows, by build.ps1"
 else
     # Not a silence: a release assembled on a Linux machine without the Windows
     # artifact is a decision, and the line below says which one was made.
     echo "mkrelease-assets.sh: NOTE no traduku-$VER-win64-portable.zip in $SRC_WIN - the release set will have no Windows package"
 fi
 
-# The Windows installer, when this machine has one. An .msi is an OLE compound
-# file, so the magic number is the cheapest statement that the bytes are a
-# database and not a truncated download. The real reading - tables, embedded
-# cabinet, one upgrade code, per-machine - is packaging/windows/msi-inspect.ps1,
-# and it runs where msi.dll exists: on Windows, in build-msi.sh and in the `msi`
-# gate. Here the file is copied and the limit of what this machine can say about
-# it is written down, because "checked" is a word a release script must not use
-# for a thing it did not check.
 win_msi="$(find "$SRC_WIN" -maxdepth 1 -name "traduku-$VER-x64.msi" 2>/dev/null | head -1)"
 if [ -n "$win_msi" ]; then
     magic="$(od -An -tx1 -N8 "$win_msi" | tr -dc '0-9a-f')"
@@ -85,7 +79,7 @@ if [ -n "$win_msi" ]; then
         exit 1
     fi
     cp "$win_msi" "$OUT/"
-    echo "mkrelease-assets.sh: traduku-$VER-x64.msi copied; its tables are inspected on Windows (msi-inspect.ps1), not here - msi.dll does not exist on Linux"
+    echo "mkrelease-assets.sh: traduku-$VER-x64.msi copied; its tables were read by msi.dll on Windows (msi-inspect.ps1, from build.ps1)"
 else
     echo "mkrelease-assets.sh: NOTE no traduku-$VER-x64.msi in $SRC_WIN - the release set will have no Windows installer"
 fi

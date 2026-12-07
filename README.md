@@ -169,25 +169,13 @@ Xlib/XInput/XRecord (`x11`, `xtst`, `xi` dev packages, switchable with
 is checked by `ldd` in the grid, not by a promise.
 
 **Windows:**
-
-```
-cmake -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/mingw_64
-cmake --build build-win && ctest --test-dir build-win
-packaging/windows/build-portable.sh
-```
-
-Qt 6.8.3 win64_mingw + MinGW 13.1. No PkgConfig, no X11, no
-KF6 — those layers are excluded by platform, and CMake says so rather than
-pretending they were not asked for. The suite size differs per OS by design:
-40 test rows build on Linux, 39 on Windows, plus 10 shell gates — 50 on Linux,
-49 on Windows (`ctest -N` prints the list); 7 rows exist only on Linux (X11, evdev, XDG autostart, FDO), 5
-only on Windows (the real hook, the real registry hive).
+[./packaging/README.md](./packaging/README.md#windows)
 
 **What is measured where.** The e2e grid (real desktops in VMs, real keys)
 last ran end to end on the 0.3.0 packages; the 0.4.0 Linux packages are built
 and container-gated (`ctest` over Xvfb + `--selftest`), and the Windows shell
 was walked by hand on a live Windows 11 desktop — the checklist, the findings
-it produced and the fixes pinned against them are ROADMAP.md §7.7–§7.8.
+it produced and the fixes pinned against them are in the 0.4.0 release notes.
 
 Tests are per module and test-first: unit tests with no sockets, integration
 tests against an in-process fragmented mock SSE server, offscreen UI tests, a
