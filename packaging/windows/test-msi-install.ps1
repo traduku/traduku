@@ -7,6 +7,7 @@
 #   1. msiexec /i returns 0 and traduku.exe is on disk
 #   2. --selftest passes from the install dir with no Qt on PATH  -> payload complete
 #   3. --translate reaches the mock endpoint                      -> network stack shipped
+#      (skipped by -NoTranslate, -SelftestOnly)
 #   4. the HKLM uninstall entry exists with the right version     -> the user can see it
 #   5. msiexec /x removes every file and the entry                -> the user can remove it
 #
@@ -23,12 +24,17 @@
 # skip with its reason when it is not.
 #
 # Usage: test-msi-install.ps1 -Msi <path> [-MockPort N] [-NoTranslate] [-KeepLogs] [-Quiet]
+#        test-msi-install.ps1 -Msi <path> -SelftestOnly      # install, --selftest, uninstall
 
 param(
     [Parameter(Mandatory = $true)][string]$Msi,
     [string]$InstallDir = '',
     [int]$MockPort = 0,
-    [switch]$NoTranslate,
+    # -SelftestOnly is one switch said two ways: "skip the translate stage" and
+    # "run only the install/selftest/uninstall round-trip" are the same request,
+    # and a caller who has to read this file to find the negation of a stage it
+    # does not want is a flag that will be skipped in favour of no test at all.
+    [Alias('SelftestOnly')][switch]$NoTranslate,
     [switch]$KeepLogs,
     [switch]$Quiet
 )
@@ -85,12 +91,50 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $installLog = Join-Path $logDir 'install.log'
 $uninstallLog = Join-Path $logDir 'uninstall.log'
 
-function Run-MsiExec($args, $log) {
-    $p = Start-Process msiexec.exe -ArgumentList @($args + @('/qn', '/l*v', $log)) -Wait -PassThru
+# The verb is named $a, not $args: $args is PowerShell's automatic array of the
+# arguments a function did not bind, and a parameter declared with that name
+# receives nothing (measured: it arrives empty). An empty verb array here means
+# msiexec is handed `/qn /l*v log` with no /i in it, which answers 1639 -
+# "invalid command line argument" - and writes no log, because the parser died
+# before the logging engine started. Every install stage of this script failed
+# that way, and the round-trip that was reported as passing was done by hand.
+function Run-MsiExec($a, $log) {
+    $p = Start-Process msiexec.exe -ArgumentList @($a + @('/qn', '/l*v', $log)) -Wait -PassThru
     return $p.ExitCode
 }
 
 Write-Output "installing into $InstallDir"
+
+# Windows Installer keeps the target directory of the product it finds with this
+# package's UpgradeCode and hands it to the new install, so `INSTALLFOLDER=` on
+# the command line is a request, not a decision: the files land in the old
+# place, msiexec answers 0, and the check below reports "installed, and there is
+# no traduku.exe here" - true and useless. Measured: asked for
+# ...\traduku-msi-test-25f600ea\traduku, the engine used
+# ...\traduku-msi-test-67557b4d\traduku, the directory of a traduku a previous
+# run of this script left registered.
+#
+# The run therefore starts from a machine it can describe. Its own leftovers are
+# removed. A traduku living anywhere else is the developer's app, and inheriting
+# its directory means writing into it, so the run refuses. An entry with no
+# recorded location is refused too: it was made by a package from before the
+# ARPINSTALLLOCATION property, and "where is it" is precisely the unknown.
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) 'traduku-msi-test-'
+foreach ($s in Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+               Where-Object { $_.DisplayName -eq 'traduku' -and $_.PSChildName -match '^\{' }) {
+    $loc = ('' + $s.InstallLocation).TrimEnd('\')
+    if ($loc -and $loc.StartsWith($testRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        Say ("removing this test's leftover install " + $s.PSChildName + ' at ' + $loc)
+        Run-MsiExec @('/x', $s.PSChildName) (Join-Path $logDir 'pre-clean.log') | Out-Null
+    }
+    else {
+        Write-Output ("FAIL  traduku " + $s.DisplayVersion + ' is registered as installed' +
+            $(if ($loc) { " at $loc" } else { ' with no recorded install location' }) +
+            " and shares this package's UpgradeCode: Windows Installer will install into that directory, and that is a traduku this test does not own. Remove it first -  msiexec /x " + $s.PSChildName + " /qn  - run this test, then reinstall your own.")
+        exit 1
+    }
+}
+
 $rc = Run-MsiExec @('/i', $msiFull, "INSTALLFOLDER=$InstallDir") $installLog
 if ($rc -ne 0) {
     Bad "msiexec /i exited $rc (see $installLog)"
@@ -101,9 +145,15 @@ if ($rc -ne 0) {
     exit 1
 }
 Ok 'msiexec /i returned 0'
+# Any red stage from here on uninstalls before it exits. A product left
+# registered by a failed run is the reason the next run installs into a directory
+# it never asked for - the cycle this script was in when it reported "no
+# traduku.exe" after a /i that had returned 0.
+$installed = $true
+function Leave-Clean { if ($installed) { Run-MsiExec @('/x', $productCode) (Join-Path $logDir 'abort.log') | Out-Null } }
 
 $exe = Join-Path $InstallDir 'traduku.exe'
-if (-not (Test-Path -LiteralPath $exe)) { Bad "installed, and there is no traduku.exe at $exe"; exit 1 }
+if (-not (Test-Path -LiteralPath $exe)) { Bad "installed, and there is no traduku.exe at $exe"; Leave-Clean; exit 1 }
 Ok "traduku.exe is in the install dir"
 
 # The payload the package promises to be self-contained with: no Qt, no MinGW,
@@ -148,6 +198,7 @@ try {
 if ($selftest -notmatch 'SELFTEST PASSED') {
     Bad "the installed program does not pass its own --selftest with no Qt on PATH (this is the check that finds a runtime file the package did not carry):"
     Write-Output ($selftest -split "`n" | Select-Object -First 8)
+    Leave-Clean
     exit 1
 }
 Ok 'the installed traduku passes --selftest with a PATH that has no Qt in it'

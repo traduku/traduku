@@ -170,10 +170,6 @@ if (-not (Test-Path -LiteralPath "$mingwBin\libgcc_s_seh-1.dll")) { Fail "no Min
 $version = (Invoke-Traduku (Split-Path -Parent $exe) @('--version')) |
     Select-String -Pattern '^traduku (\d+\.\d+\.\d+)' | Select-Object -First 1
 if (-not $version) {
-    # The program is single-instance: a traduku that is already running (a tray
-    # app, and an installed one is one) makes every check below exit silently.
-    $running = @(Get-Process traduku -ErrorAction SilentlyContinue)
-    if ($running) { Fail "traduku is running ($($running[0].Path)); the program is single-instance, so this build answers nothing. Quit it from the tray, or: Get-Process traduku | Stop-Process" }
     Fail "cannot read a major.minor.patch version from '$exe --version'"
 }
 $version = $version.Matches[0].Groups[1].Value
@@ -182,6 +178,16 @@ $version = $version.Matches[0].Groups[1].Value
 
 # --- the staging tree: the payload of both packages --------------------------
 # One tree, two packages, so the zip and the .msi cannot carry different bytes.
+# A running traduku is asked about first, and always: it holds the staged exe
+# open, so the copy below dies on a sharing violation (measured: "being used by
+# another process", in a build started after the user ran dist\portable\traduku.exe
+# to look at the app), and being single-instance it makes every --selftest in
+# this script answer nothing. The path is printed because traduku lives in the
+# tray, and nobody remembers what they launched an hour ago.
+$running = @(Get-Process traduku -ErrorAction SilentlyContinue)
+if ($running) {
+    Fail "traduku is running (pid $($running[0].Id) from $($running[0].Path)); quit it from the tray, or: Get-Process traduku | Stop-Process"
+}
 $stage = Join-Path $OutDir 'portable'
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
