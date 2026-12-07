@@ -38,7 +38,7 @@ def test_packaged_autostart_entry_ships_with_the_package(session):
     rc, content = vm.run(f"cat {PACKAGED_AUTOSTART}")
     assert rc == 0, (f"no {PACKAGED_AUTOSTART}: a fresh install does nothing "
                      "until someone starts the app by hand - the silence this "
-                     "project refuses (ROADMAP.md §1)")
+                     "project refuses")
     rc, owner = _owner(vm, PACKAGED_AUTOSTART)
     assert rc == 0 and "traduku" in owner, f"not owned by the package: {owner}"
     execs = [l.strip() for l in content.splitlines() if l.startswith("Exec=")]

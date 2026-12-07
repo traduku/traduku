@@ -214,9 +214,9 @@ def test_backend_info_reports_the_sound_path(session):
     paplay and aplay are not installed). So the report has to name the player
     it found here rather than the one the developer's machine happens to have.
 
-    It also has to name every cue the profile can play. The Windows hand walk
-    (ROADMAP.md 7.8 item 2) found the report naming one file for a three-cue
-    profile, which cannot answer "which cue is the silent one" - the one
+    It also has to name every cue the profile can play. The Windows hand walk of
+    2026-11-09 found the report naming one file for a three-cue profile, which
+    cannot answer "which cue is the silent one" - the one
     question a user with no sound asks. So: `audio: <profile>: <player>` plus
     one `audio <event>: <file>` per cue, and every file named must be readable
     on this machine.

@@ -15,7 +15,7 @@ namespace lt {
 /*!
  * The Windows sound profile: which files in %WINDIR%\Media stand for start,
  * finish and failure, and what to say when either the files or a player are
- * missing (ROADMAP.md §7.2).
+ * missing.
  *
  * It is a profile rather than an `#ifdef` in core for the reason every other
  * injected platform fact in this codebase is: the alternative is two copies of

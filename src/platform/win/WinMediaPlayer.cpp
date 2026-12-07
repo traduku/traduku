@@ -42,8 +42,8 @@ QPointer<QMediaPlayer> &sharedPlayer()
 /// puts nothing on the speaker. Every measurement the product makes of itself -
 /// the bool this chain returns, the file --backend-info prints, the unit tests
 /// that inject a directory - reads "success". The only witness is a person
-/// sitting at the laptop, and one said "the start cue is silent" (ROADMAP.md
-/// §7.8 item 2). So the output is created here, where the player is, and the
+/// sitting at the laptop, and one said "the start cue is silent". So the output
+/// is created here, where the player is, and the
 /// player answers false when it cannot be created: "no cue is inaudible" is a
 /// property of this function, not of the theme.
 QMediaPlayer *playerWithAudioOutput()

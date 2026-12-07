@@ -9,7 +9,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 VM=$1
 REBUILD=${2:-}
 T0=$SECONDS          # phase timings land in the last line: the grid cycle was
-                     # being optimised blind (ROADMAP.md §4.6 - measure first)
+                     # being optimised blind
 VER=$(sed -n 's/^pkgver=\(.*\)$/\1/p' "$ROOT/packaging/arch/PKGBUILD")
 
 # Which profile this guest runs. The grid's VM names keep saying which

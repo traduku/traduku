@@ -123,8 +123,8 @@ private slots:
     // ---- the sound section: two switches, each one a cue ----------------
     //
     // A checkbox whose label promises two things and whose state is one bit is
-    // a control that cannot express the setting. ROADMAP.md §7.8, hand walk of
-    // 2026-11-09: on Windows the balloon has its own voice, so "hear the
+    // a control that cannot express the setting. The hand walk of 2026-11-09:
+    // on Windows the balloon has its own voice, so "hear the
     // answer, not the keypress" is the common request, and the old box could
     // not say it.
     void theSoundSectionIsTwoSwitchesNotOne()

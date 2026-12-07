@@ -417,8 +417,8 @@ private slots:
     // ---- the sound report names every cue, on every shell --------------
     //
     // Three copies of this block lived in the three main()s, each printing the
-    // status of SoundEvent::Finished alone. The Windows hand walk (ROADMAP.md
-    // \u00a77.8 item 2) then read "the profile has three cues, the report names
+    // status of SoundEvent::Finished alone. The Windows hand walk then read
+    // "the profile has three cues, the report names
     // one" - and a report that names one cue cannot tell you which of the other
     // two is the silent one. Same rule that moved the tray line here: one
     // portable function, tested on every platform, no main() able to get it
@@ -504,7 +504,7 @@ private slots:
     /// that only knows the master switch prints "off" for an app that still
     /// chimes when the answer arrives - and prints a live path for an app whose
     /// start cue the user silenced, which is the same lie in the other
-    /// direction. ROADMAP.md §7.8, hand walk of 2026-11-09.
+    /// direction. Found in the hand walk of 2026-11-09.
     void aSingleMutedCueIsReportedAsOffForThatCueOnly()
     {
         QTemporaryDir dir;

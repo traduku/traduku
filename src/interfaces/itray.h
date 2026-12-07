@@ -11,8 +11,8 @@ namespace lt {
  * Tray presence, whatever draws it.
  *
  * One implementation today - `QtTray` (QSystemTrayIcon, which on Wayland is
- * Qt's own generic DBus SNI client; ROADMAP.md §2 records the measurement
- * that chose it). `KdeTray` (KF6 KStatusNotifierItem) is deleted: the Qt tray
+ * Qt's own generic DBus SNI client, verified in a live Plasma session).
+ * `KdeTray` (KF6 KStatusNotifierItem) is deleted: the Qt tray
  * reproduced its menu entry for entry in a live Plasma session, and KF6's item
  * segfaulted when destroyed with a live session bus, which is what `Quit` did
  * in the released 0.2 build.

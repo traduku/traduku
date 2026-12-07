@@ -16,8 +16,8 @@ namespace lt {
  * Notifications on Windows.
  *
  * There is no `org.freedesktop.Notifications` here and no KNotification, and
- * the modern toast API wants an installer identity this project does not have
- * (ROADMAP.md §7.2, "вне объёма v1"). What a plain desktop app does have is a
+ * the modern toast API wants an installer identity this project does not
+ * have. What a plain desktop app does have is a
  * balloon on its tray icon - so that is the channel, and the sender is
  * injected for the usual reason: the interesting assertions are about what the
  * app says when the balloon *cannot* be shown, and a test cannot arrange for

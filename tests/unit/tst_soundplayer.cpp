@@ -88,7 +88,7 @@ private slots:
     // cue is the reason the app exists. On Windows the pair is worse, because
     // the notification channel has a voice of its own (a balloon sounds), so a
     // user who wants to hear the answer arrive and not hear every keypress has
-    // no way to say that. ROADMAP.md §7.8, hand walk of 2026-11-09.
+    // no way to say that. Found in the hand walk of 2026-11-09.
 
     void aCueSwitchedOffIsNotPlayedAndTheOtherStillIs()
     {

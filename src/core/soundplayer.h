@@ -43,7 +43,7 @@ public:
      * look for, which programs may play them, and what to tell a user when
      * either is missing. All three are *data*, so they travel as a profile
      * rather than as an `#ifdef` inside core - core is not allowed to know
-     * which OS it is on (ROADMAP.md §7 W5 is the gate that enforces it).
+     * which OS it is on.
      *
      * The advice strings are part of the profile for the same reason they are
      * part of the product: "install wireplumber" on a machine that has no

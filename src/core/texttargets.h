@@ -17,11 +17,11 @@ namespace lt {
  *
  * Living in core is the point - it is not platform code. Splitting it per
  * platform is how the two readers drifted apart before, and the wayland half
- * carries the scar tissue of a real bug (ROADMAP.md §2: a KDE clipboard
- * provider served windows-1251 quoted-printable, and "just decode UTF-8"
- * turned Cyrillic into mojibake). The `\uXXXX` safety net is applied here,
- * last, and only when the text is demonstrably double-encoded
- * (core/unicodeescapes) - so a translation quoting JSON survives.
+ * carries the scar tissue of a real bug: a KDE clipboard provider served a rich
+ * document as windows-1251 quoted-printable, and "just decode UTF-8" turned
+ * Cyrillic into mojibake. The `\uXXXX` safety net is applied here, last, and
+ * only when the text is demonstrably double-encoded (core/unicodeescapes) - so
+ * a translation quoting JSON survives.
  */
 namespace TextTargets {
 

@@ -2,7 +2,7 @@
 // gesture is a decision, and only the decision is what this suite is about.
 // The test writes a keyboard (WinKeyTransition values) instead of asking the
 // machine for one - the same reason tst_evdevhotkey hands evdev fake
-// input_event bytes instead of needing a uaccess ACL (ROADMAP.md §7.2).
+// input_event bytes instead of needing a uaccess ACL.
 
 #include <QtTest>
 #include <QSignalSpy>

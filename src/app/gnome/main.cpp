@@ -1,6 +1,6 @@
 // traduku: the Linux shell around the platform-agnostic core.
 //
-// One shell for GNOME and KDE Plasma (Tier 3 of REFACTOR_PLAN.md). It is the
+// One shell for GNOME and KDE Plasma. It is the
 // old GNOME composition - Qt + D-Bus + exec, no KF6 - because every layer it
 // needs works on Plasma too: the tray registers with the same StatusNotifier
 // host, the notifier speaks org.freedesktop.Notifications (which Plasma owns
@@ -291,7 +291,7 @@ int main(int argc, char **argv)
 
     // ---- tray mode ------------------------------------------------------
     // One Traduku per session: a second launch wakes the running one instead
-    // of starting a duplicate tray (ROADMAP.md §2).
+    // of starting a duplicate tray.
     SingleInstance instance;
     // Kept next to instance.start() so the pair cannot be separated by a
     // future edit: connect(instance, activateRequested, controller,

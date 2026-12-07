@@ -88,8 +88,8 @@ private slots:
     }
 
     // The two cues of a translation are two decisions. One checkbox for both
-    // is what the Windows hand walk asked to split (ROADMAP.md §7.8,
-    // 2026-11-09): a user who wants to hear the answer arrive and not hear
+    // is what the Windows hand walk asked to split: a user who wants to hear the
+    // answer arrive and not hear
     // every keypress has no way to say that with one switch. The old
     // Sounds.Enabled stays the master - existing configs, --selftest and the
     // CLI all speak it - and the two new keys are effective only under it.

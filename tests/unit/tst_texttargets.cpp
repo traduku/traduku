@@ -5,7 +5,7 @@
 // Wayland reader (wl-paste offers MIME types) and the X11 reader (selection
 // TARGETS are atoms) hit the same two traps and had, until here, two answers.
 //
-// Both traps are measurements from ROADMAP.md §2, not folklore:
+// Both traps are measurements, not folklore:
 //  - a KDE clipboard daemon serialises a rich document as windows-1251
 //    quoted-printable and offers it under a charset-tagged text/plain;
 //  - some providers hand over literal \uXXXX runs instead of UTF-8 bytes.

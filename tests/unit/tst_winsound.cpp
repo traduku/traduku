@@ -34,8 +34,7 @@ using namespace lt;
 namespace {
 
 /// A directory that holds exactly the files this machine supposedly has.
-/// SoundPlayer must not be asked about the machine it runs on (ROADMAP.md §2,
-/// the ToolFinder rule); the test writes the machine.
+/// SoundPlayer must not be asked about the machine it runs on; the test writes the machine.
 QString mediaDirWith(QTemporaryDir &dir, const QStringList &names)
 {
     for (const QString &n : names) {
@@ -153,7 +152,7 @@ private slots:
     // the files a machine *could* have. Such a row stays green on a machine
     // whose %WINDIR%\Media is empty - and an empty sound folder is precisely
     // the machine of the user who reports "there is no sound". The hand walk
-    // of ROADMAP.md §7.8 found the start cue silent with every one of the rows
+    // of 2026-11-09 found the start cue silent with every one of the rows
     // above green, so a row that asks the real folder is not a duplicate of
     // them, it is the one they cannot be.
     void everyCueOfTheProfileResolvesOnThisMachine()
@@ -212,8 +211,8 @@ private slots:
         QVERIFY2(player->audioOutput() != nullptr,
                  "QMediaPlayer played a cue and reported success with no "
                  "QAudioOutput attached: Qt 6 decodes and plays to nobody in "
-                 "that state, which is the silent start cue of ROADMAP.md "
-                 "\u00a77.8 item 2");
+                 "that state, which is the silent start cue that the hand "
+                 "walk of 2026-11-09 reported");
     }
 
     /// The failure half of the same contract: a machine with no speaker must

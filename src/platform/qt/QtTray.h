@@ -27,7 +27,7 @@ class Settings;
  * the client is the documented fallback (it lives in the pre-0.4 tree).
  *
  * Behaviour is a deliberate copy of KdeTray, which stays in the tree until the
- * Qt tray is verified in a live KDE session (ROADMAP.md §2):
+ * Qt tray is verified in a live KDE session:
  *   left click (and middle click) -> translateRequested()
  *   right click                   -> the app menu
  * Menu: Translate Clipboard Now | Translate To ▸ | Settings… |

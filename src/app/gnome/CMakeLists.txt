@@ -29,7 +29,7 @@ install(FILES ${CMAKE_SOURCE_DIR}/packaging/gnome/traduku.desktop
 # autostart mechanism of this shell: a program whose whole interface is a key
 # gesture does nothing at all until something starts it - "install, reboot,
 # press Ctrl+C twice, nothing" is the silence this project refuses
-# (ARCHITECTURE.md, ROADMAP.md §1). /etc/xdg is the distro-owned half of XDG
+# (ARCHITECTURE.md). /etc/xdg is the distro-owned half of XDG
 # autostart, so the user's own ~/.config/autostart still wins and GNOME's
 # Startup Applications list shows the entry (NoDisplay is deliberately not
 # set: an entry the user cannot switch off is not an entry they installed).
