@@ -303,7 +303,7 @@ void X11HotkeyBackend::feedKeyEvent(int type, quint32 keysym, quint32 nativeCode
 
 quint32 X11HotkeyBackend::keysymOf(unsigned keycode) const
 {
-    return static_cast<quint32>(XKeycodeToKeysym(m_threadDisplay, keycode, 0));
+    return static_cast<quint32>(XkbKeycodeToKeysym(m_threadDisplay, keycode, 0, 0));
 }
 
 // -------------------------------------------------------------- X loops

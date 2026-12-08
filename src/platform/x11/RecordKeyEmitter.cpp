@@ -3,6 +3,7 @@
 #include "RecordKeyEmitter.h"
 
 #include <X11/Xlib.h>
+#include <X11/XKBlib.h>
 #include <X11/Xproto.h>          // xEvent (RECORD payload)
 #include <X11/extensions/record.h>
 #include <X11/keysym.h>
@@ -62,7 +63,7 @@ int runRecordKeyEmitter()
     // connection is still free; close it before entering the record loop.
     if (Display *map = XOpenDisplay(nullptr)) {
         for (int kc = 8; kc < 256; ++kc) {
-            g_keysym[kc] = XKeycodeToKeysym(map, kc, 0);
+            g_keysym[kc] = XkbKeycodeToKeysym(map, kc, 0, 0);
         }
         XCloseDisplay(map);
     }

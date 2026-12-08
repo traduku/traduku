@@ -15,7 +15,9 @@ class TestSoundPlayer : public QObject
     {
         QDir().mkpath(dirPath);
         for (const QString &f : files) {
-            QFile(QDir(dirPath).filePath(f)).open(QIODevice::WriteOnly);
+            QFile out(QDir(dirPath).filePath(f));
+            if (!out.open(QIODevice::WriteOnly))
+                qFatal("makeTheme: cannot write %s: %s", qPrintable(out.fileName()), qPrintable(out.errorString()));
         }
         return dirPath;
     }
