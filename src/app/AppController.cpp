@@ -1,7 +1,6 @@
 #include "AppController.h"
 
 #include "core/chunkedtranslator.h"
-#include "core/languages.h"
 #include "core/settings.h"
 #include "core/soundplayer.h"
 #include "core/unicodeescapes.h"
@@ -40,24 +39,18 @@ AppController::AppController(const Backends &b, QObject *parent)
         m_b.window->statusDone();
         m_b.sound->play(SoundEvent::Finished);
         const QString t = m_b.pipeline->targetText();
-        QString clipboardNote;
         if (m_b.settings->copyResult()) {
             // Wayland drops set_selection from unfocused apps: bring the
             // result window to the foreground before writing the clipboard.
             m_b.window->raise();
             m_b.window->activateWindow();
             m_b.clipboard->setText(t);
-            clipboardNote = QStringLiteral(" (clipboard updated)");
         }
         QString preview = t;
         if (preview.size() > 300) {
             preview = preview.left(300) + QStringLiteral(" …");
         }
-        m_b.notifier->notify(
-            QStringLiteral("Traduku"),
-            QStringLiteral("Translated to %1%2:\n%3")
-                .arg(languageNameOrCode(m_b.settings->targetLanguage()),
-                     clipboardNote, preview));
+        m_b.notifier->notify(QStringLiteral("Traduku"), preview);
     });
     connect(m_b.pipeline, &ChunkedTranslator::failed, m_b.window,
             [this](const QString &reason) {
