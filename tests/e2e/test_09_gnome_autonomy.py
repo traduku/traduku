@@ -516,12 +516,22 @@ def test_a_relogin_starts_it_again(session):
     rc, packaged = vm.run(f"test -f {PACKAGED_AUTOSTART} && echo packaged")
     assert "packaged" in packaged, f"nothing installs {PACKAGED_AUTOSTART}"
 
-    probe = "gnome-shell" if vm.vm.endswith("-gnome") else "kwin_wayland"
     # What "the old session is gone" means per desktop: KDE's workspace
     # target, GNOME's graphical session. `is-active` prints "inactive" for a
     # unit that never was active too, so the drain tolerates that case.
-    quiescent = ("graphical-session.target" if vm.vm.endswith("-gnome")
-                 else "plasma-workspace-wayland.target")
+    # Probe follows the real session: debian-kde is native X11 (kwin_x11 /
+    # plasma-workspace-x11.target); kwin_wayland burned 25 s x2 and skipped.
+    if vm.vm.endswith("-gnome"):
+        probe = "gnome-shell"
+        quiescent = "graphical-session.target"
+    else:
+        session_type = vm.session_type()
+        assert session_type in ("x11", "wayland"), (
+            f"{vm.vm}: no probe mapping for session type {session_type!r} - "
+            "a silently-skipping relogin is exactly the disease")
+        probe = "kwin_x11" if session_type == "x11" else "kwin_wayland"
+        quiescent = ("plasma-workspace-x11.target" if session_type == "x11"
+                     else "plasma-workspace-wayland.target")
 
     def session_up():
         rc, out = vm.run(f"pgrep -cx {probe} 2>/dev/null || echo 0")

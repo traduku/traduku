@@ -147,3 +147,19 @@ commit only if the speedup is real; otherwise `git reset --hard HEAD` → next i
   ~1-2 s best case. Measurement killed them before code was written.
 - **Idea 10 (SLOWLOG CI artifact): no CI config in the repo** (no .github/workflows) —
   nothing to attach an artifact to; the SLOWLOG already prints on every run. WONTFIX.
+- **Idea 7 (make e2e-smoke, Qwen4): COMMITTED.** 24.95 s / 20.43 s (17p/4s/2d green),
+  dev-loop −25..38% vs the 33 s suite; `heavy` marker registered next to `gesture`.
+- **Idea 9 (make e2e-all, Mercury + 3 orchestrator review fixes, commit b7551f1): COMMITTED.**
+  Review caught: `${entry%%:}` no-op strip, pytest ARGS parsed as VM names, summary grep
+  anchored away by the -rA decoration. Measured: arch 33.40 s + debian 88.21 s parallel
+  = 88.3 s wall = max; serial sum 121.6 -> −27% on 2 profiles, zero contention (arch
+  33.4 parallel vs 32.8 solo). The remaining 3 profiles need `make guest` before joining.
+- **IDEA 15 (NEW — coverage bug surfaced by the speedup, fix in flight):** debian-kde's
+  relogin SKIPS, and that skip costs 51.1 s: the probe is hardcoded kwin_wayland,
+  debian-kde runs native X11 Plasma (startplasma-x11 -> kwin_x11 ->
+  plasma-workspace-x11.target), both 25 s budgets burn on a process that never exists,
+  the test ends in the no-session skip — the relogin promise was NOT TESTED on
+  debian-kde, while the journal proves the app autostarts ready 2.7 s after sddm start.
+  Fix: probe/quiescent from Grid.session_type() (the suite's existing mechanism), loud
+  assert on an unmappable type so a KDE profile can never skip silently again.
+  Expected: debian suite 88 s -> ~42 s (grid wall −52%), and a test that tests its name.
