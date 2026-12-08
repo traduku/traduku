@@ -290,6 +290,17 @@ case "$VM" in
     ;;
 esac
 
+# sddm's default start-rate limit turns a display-manager start that races
+# the old session's teardown into a ~60 s stall (measured 20:35:36 ->
+# 20:36:37 today); the suite cycles the dm for a living (test_09's relogin),
+# and on a test image the login manager's rate limit buys nothing. Guarded
+# to guests that actually run sddm - the KDE profiles; GNOME runs gdm and
+# has no sddm.service to drop into.
+if Q "test -f /usr/lib/systemd/system/sddm.service"; then
+  SCP "$HERE/sddm-e2e-dropin.conf" vm@127.0.0.1:/tmp/20-e2e-no-startlimit.conf
+  Q "echo vm | sudo -S sh -c 'install -D -m 644 /tmp/20-e2e-no-startlimit.conf /etc/systemd/system/sddm.service.d/20-e2e-no-startlimit.conf && systemctl daemon-reload && systemctl cat sddm.service | grep -q StartLimitIntervalSec' && echo '== sddm start-limit dropped (20-e2e-no-startlimit)'"
+fi
+
 echo "== gate: selftest on $VM"
 Q "QT_QPA_PLATFORM=offscreen traduku --selftest 2>&1 | tail -3"
 Q "QT_QPA_PLATFORM=offscreen traduku --help 2>&1 | head -3"

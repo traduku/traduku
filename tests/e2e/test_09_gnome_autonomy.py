@@ -515,8 +515,14 @@ def test_a_relogin_starts_it_again(session):
     rc, packaged = vm.run(f"test -f {PACKAGED_AUTOSTART} && echo packaged")
     assert "packaged" in packaged, f"nothing installs {PACKAGED_AUTOSTART}"
 
+    probe = "gnome-shell" if vm.vm.endswith("-gnome") else "kwin_wayland"
+    # What "the old session is gone" means per desktop: KDE's workspace
+    # target, GNOME's graphical session. `is-active` prints "inactive" for a
+    # unit that never was active too, so the drain tolerates that case.
+    quiescent = ("graphical-session.target" if vm.vm.endswith("-gnome")
+                 else "plasma-workspace-wayland.target")
+
     def session_up():
-        probe = "gnome-shell" if vm.vm.endswith("-gnome") else "kwin_wayland"
         rc, out = vm.run(f"pgrep -cx {probe} 2>/dev/null || echo 0")
         try:
             return int(out.strip().splitlines()[-1]) > 0
@@ -529,21 +535,43 @@ def test_a_relogin_starts_it_again(session):
         # login?" is exactly the question a corpse could answer yes to.
         return 0 if vm.app_alive()[0] != 0 else 1
 
+    def cycle_dm():
+        """stop -> drain -> start: this test's logout/login, with the old
+        session's teardown waited for instead of raced (comment below)."""
+        vm.sudo(f"systemctl stop {dm}")
+        # One guest-side call, the tick inside the bounded loop - the suite's
+        # wait shape. A drain that times out still gets a start: whether a
+        # session comes back is the attempt loop's question, not this call's.
+        vm.ses("end=$((SECONDS + 30)); "
+               "while [ $SECONDS -lt $end ]; do "
+               f"n=$(pgrep -x {probe} 2>/dev/null | wc -l); "
+               f"st=$(systemctl --user is-active {quiescent} 2>/dev/null); "
+               '[ "$n" = 0 ] && [ "$st" != active ] && { echo DRAINED; exit 0; }; '
+               "sleep 0.5; done; echo DRAIN_TIMEOUT")
+        vm.sudo(f"systemctl start {dm}")
+
     vm.run("pkill -x traduku; true")
     # Two attempts, and the distinction is the point. Measured on arch-kde:
-    # the first `systemctl restart sddm` after a killed session left the
-    # greeter sitting there ("Message received from greeter: Connect" and no
-    # session), while the second one logged in and started Plasma. Whether the
-    # image's display manager hands back a session is the image's business;
-    # whether the app runs once a session exists is ours - so a missing
-    # session is retried and then skipped, and only a session without the app
-    # is a failure.
+    # `systemctl restart sddm` kills the running session abruptly, the user
+    # manager queues 'stop' jobs for the session units (plasma-kwin_wayland
+    # & co), and the autologin's immediate startplasma transaction is then
+    # rejected - the journal says the start "is destructive" because
+    # "plasma-kwin_wayland.service has 'stop' job queued, but 'start' is
+    # included in transaction". sddm-helper exits 4, sddm loops
+    # Removing/Adding display for ~60 s until the user manager settles, and a
+    # second restart 25 s later succeeds only because the teardown is done by
+    # then. So the dm is cycled stop -> drain -> start: the same logout/login
+    # promise, sequenced so no start transaction ever meets a queued stop job.
+    # Whether the image's display manager hands back a session is the image's
+    # business; whether the app runs once a session exists is ours - so a
+    # missing session is retried and then skipped, and only a session without
+    # the app is a failure.
     back = 0
     for attempt in (1, 2):
-        vm.sudo(f"systemctl restart {dm}")
+        cycle_dm()
         # 25 s, not 90: when the display manager does bring a session back it
         # does it in seconds (measured - kwin_wayland exists well inside 10 s of
-        # `systemctl restart sddm` succeeding). A session that has not appeared
+        # the display manager starting). A session that has not appeared
         # by then is not appearing at all, and the second attempt is the one
         # this image sometimes needs. Sitting on the first attempt for a minute
         # and a half was what made this test the slowest in the suite; the
