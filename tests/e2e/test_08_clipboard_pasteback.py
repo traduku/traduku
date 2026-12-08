@@ -12,11 +12,14 @@ that the harness asked the wrong compositor.
 
 Red check: with CopyResult=false the clipboard must keep the source.
 """
+import pytest
+
 from conftest import clip_until
 
 SEED = "Paste me back 77"
 
 
+@pytest.mark.gesture
 def test_translation_written_back_to_clipboard(env):
     vm = env
     vm.clipset(SEED)

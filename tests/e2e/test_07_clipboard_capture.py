@@ -12,11 +12,14 @@ Wayland app sees — seeding with the session's native tool is the DE-standard
 check, and reading it back through the same reader (conftest.clip) is what
 keeps "waited for" and "asserted on" the same clipboard.
 """
+import pytest
+
 from conftest import clip_until
 
 SEED = "Klipper standard clipboard 99"
 
 
+@pytest.mark.gesture
 def test_app_captures_de_clipboard(env):
     vm = env
     vm.clipset(SEED)

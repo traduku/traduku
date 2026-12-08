@@ -321,13 +321,19 @@ def write_mock_config(vm):
 
 
 @pytest.fixture(autouse=True)
-def app_running(env):
-    """Every GUI test starts from a fresh app instance on harness config.
+def app_running(env, request):
+    """Every GUI test gets a live app on harness config; the fresh restart is
+    reserved for the tests that press the gesture.
 
     A restart (not a liveness check) isolates the double-press detector:
     key events from a previous/interrupted test must never pair with this
     test's presses (observed: an interrupted run's keyseq polluted the
-    next single-press assertion).
+    next single-press assertion). That property belongs to the tests that
+    inject keys - they carry @pytest.mark.gesture and keep the full restart.
+    Every other test gets ensure-alive: a running app is left alone, a dead
+    one is started through the same start_app path (tests 04/09 read the
+    tray/window state of a running app, and the tests that kill the app as
+    their red check leave the next test to get one started here).
 
     The config is re-baked after EVERY stop, so a test that manipulated
     it (first-run, CopyResult=false red-check) cannot leak into the next.
@@ -337,14 +343,17 @@ def app_running(env):
     write_mock_config(env)
     if env.run("command -v traduku")[0] != 0:
         return env           # see the env-fixture note (uninstalled platform)
-    # This one call stops the previous instance, starts the unit and waits for
-    # the app's own "traduku: ready" line. It used to be `pkill; sleep 1` here
-    # plus sleep 4 + sleep 1 around it: six seconds of guessing in every test -
-    # 130 s of the suite, and still flaky on a busy VM. Waiting for the
-    # sentence is both faster and stronger: a startup that wedges now fails
-    # naming the backend that never came up, instead of 4 s later with a
-    # screenshot of nobody's window.
-    env.start_app()
+    # Gesture tests always restart here (pairing isolation); everyone else
+    # only when nothing live is running. This one call stops the previous
+    # instance, starts the unit and waits for the app's own "traduku: ready"
+    # line. It used to be `pkill; sleep 1` here plus sleep 4 + sleep 1 around
+    # it: six seconds of guessing in every test - 130 s of the suite, and
+    # still flaky on a busy VM. Waiting for the sentence is both faster and
+    # stronger: a startup that wedges now fails naming the backend that never
+    # came up, instead of 4 s later with a screenshot of nobody's window.
+    if request.node.get_closest_marker("gesture") is not None \
+            or env.app_alive()[0] != 0:
+        env.start_app()
     # Close whatever shell chrome a previous test left open. Observed on
     # ubuntu-gnome after the layout switching of test_05: GNOME was still in
     # the Activities overview, so the app mapped its window into a workspace
@@ -352,6 +361,16 @@ def app_running(env):
     # product that had translated correctly (the journal line proved it).
     env.keyseq("esc")
     return env
+
+
+def pytest_configure(config):
+    # No pytest.ini/pyproject in this repo to carry marker registration:
+    # app_running branches on this marker, registered here the standard way.
+    config.addinivalue_line(
+        "markers",
+        "gesture: the test injects keys - it keeps app_running's full app "
+        "restart for double-press pairing isolation",
+    )
 
 
 def set_layouts(vm, layouts):

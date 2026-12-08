@@ -56,6 +56,7 @@ def _wait_mock(vm, cur, seconds=25):
     return rc == 0
 
 
+@pytest.mark.gesture
 def test_double_press_hotkey_layouts(env):
     vm = env
     # two layouts, switchable Alt+Shift (the desktop decides how), start on us

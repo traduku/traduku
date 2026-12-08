@@ -31,9 +31,12 @@ desktop for deterministic pixels.
 import re
 import time
 
+import pytest
+
 SEED = "window probe 4242"
 
 
+@pytest.mark.gesture
 def test_window_appears_after_gesture(env):
     vm = env
     # The two baseline frames exist to prove the session is quiescent before
