@@ -33,7 +33,7 @@ help: ## list the targets (this is the default)
 
 .PHONY: build
 build: ## compile the app (one Linux shell + the test suite), ~1 min cold, seconds warm
-	cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
+	cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 	cmake --build build
 
 .PHONY: test

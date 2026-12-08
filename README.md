@@ -153,10 +153,12 @@ See [ARCHITECTURE.md](ARCHITECTURE.md);
 
 ## Build & test
 
+### Linux 
+
 ```sh
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
+make clean
+make build
+make test
 ./install.sh                                        # into ~/.local, incl. desktop data
 ```
 
@@ -170,13 +172,13 @@ Xlib/XInput/XRecord (`x11`, `xtst`, `xi` dev packages, switchable with
 `-DLT_BUILD_X11=OFF`) and nothing else — no KF6 is linked by any build, which
 is checked by `ldd` in the grid, not by a promise.
 
-**Windows:**
+### Windows:
 
 [packaging/README.md - Windows](./packaging/README.md#windows): one script,
 `packaging/windows/build.ps1`, makes the portable zip and the .msi and checks
 both (it needs Qt 6.8.3 `win64_mingw`, MinGW, cmake, ninja, WiX v3).
 
-**Mock LLM Server:**
+### Mock LLM Server:
 
 ```sh
 ./tools/mock-openai.py 8931 &                # streaming OpenAI-compatible mock
