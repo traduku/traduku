@@ -484,6 +484,7 @@ def test_non_latin_text_survives_the_whole_path(env):
     assert "Привет" in out, (
         f"the non-latin text did not survive the request path:\n{out}")
 
+@pytest.mark.heavy
 def test_a_relogin_starts_it_again(session):
     """Logout, login, no reboot: the app has to come back on its own.
 

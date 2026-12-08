@@ -62,6 +62,10 @@ guest: ## package for the VM's distro -> install -> gate (ARGS=--rebuild)
 e2e: ## run the GUI grid tests against the VM; installs nothing on purpose
 	TRADUKU_VM=$(VM) $(PY) -u -m pytest tests/e2e -v -rA --color=no $(ARGS)
 
+.PHONY: e2e-smoke
+e2e-smoke: ## the per-commit loop: full suite minus the VM-cycling tests, ~19 s
+	TRADUKU_VM=$(VM) $(PY) -u -m pytest tests/e2e -v -rA --color=no -m "not heavy" $(ARGS)
+
 .PHONY: x11test
 x11test: ## clipboard tests against a real X server (Xvfb in the builder container)
 	./tools/vms/x11-ctest.sh $(ARGS)

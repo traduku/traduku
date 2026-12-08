@@ -365,11 +365,17 @@ def app_running(env, request):
 
 def pytest_configure(config):
     # No pytest.ini/pyproject in this repo to carry marker registration:
-    # app_running branches on this marker, registered here the standard way.
+    # app_running branches on gesture, make e2e-smoke deselects heavy -
+    # registered here the standard way.
     config.addinivalue_line(
         "markers",
         "gesture: the test injects keys - it keeps app_running's full app "
         "restart for double-press pairing isolation",
+    )
+    config.addinivalue_line(
+        "markers",
+        "heavy: the test cycles the VM (reboot or display manager) - "
+        "make e2e-smoke skips it for the per-commit loop",
     )
 
 

@@ -16,6 +16,8 @@ before the reboot, the process must NOT be there afterwards.
 """
 import time
 
+import pytest
+
 ENTRIES = ("/etc/xdg/autostart/traduku.desktop",           # the package's
            "/home/vm/.config/autostart/traduku.desktop")   # the user's
 
@@ -26,6 +28,7 @@ def _autostart_entries(vm):
     return [l.split(":", 1)[1] for l in out.splitlines() if l.startswith("FOUND:")]
 
 
+@pytest.mark.heavy
 def test_app_autostarts_after_reboot(session):
     vm = session
     found = _autostart_entries(vm)
