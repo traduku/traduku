@@ -135,3 +135,15 @@ commit only if the speedup is real; otherwise `git reset --hard HEAD` → next i
   existing guests pick it up at the next `make guest`).
   Remaining suite shape (36 s): test_03 reboot 9 s + relogin ~5 s + 17 tests ~22 s.
   New 10%-threshold for further items: ~3.6 s.
+- **Idea 6 (gesture-only app restart, Qwen4, commit d58c0aa): COMMITTED.** 32.32/33.38 s
+  vs 36.2-36.7 (−9.8% wall), ssh 22.7 -> 18.6/19.7 s (−13..18%, passes the >10% bar on
+  the secondary metric), 361 -> 332 commands, 19/4/0 green twice — no state carry-over
+  observed with non-gesture tests running on a live instance. 14 of 19 tests skipped the
+  restart; the 5 that legitimately find the app dead (post-kill red checks, post-reboot)
+  pay it as before via ensure-alive.
+- **Ideas 3, 4, 5: WONTFIX by the duration data.** Suite floor: test_03's reboot 9.1 s +
+  relogin 5 s + 17 tests ~18 s. Idea 3's target (test_05, 3.8 s total) and ideas 4/5
+  (sub-second screenshot/poll overhead) cannot reach the 3.3 s (10%) bar; each is a
+  ~1-2 s best case. Measurement killed them before code was written.
+- **Idea 10 (SLOWLOG CI artifact): no CI config in the repo** (no .github/workflows) —
+  nothing to attach an artifact to; the SLOWLOG already prints on every run. WONTFIX.

@@ -12,6 +12,7 @@
 VM    ?= arch-kde
 PY    ?= .venv/bin/python
 ARGS  ?=
+VMS   ?= # empty = all five grid profiles (e2e-all)
 VMT   := ./tools/vms/vmctl.sh
 
 .DEFAULT_GOAL := help
@@ -61,6 +62,10 @@ guest: ## package for the VM's distro -> install -> gate (ARGS=--rebuild)
 .PHONY: e2e
 e2e: ## run the GUI grid tests against the VM; installs nothing on purpose
 	TRADUKU_VM=$(VM) $(PY) -u -m pytest tests/e2e -v -rA --color=no $(ARGS)
+
+.PHONY: e2e-all
+e2e-all: ## the whole grid in parallel; wall = the slowest profile, not the sum
+	ARGS='$(ARGS)' ./tools/vms/e2e-all.sh $(VMS)
 
 .PHONY: e2e-smoke
 e2e-smoke: ## the per-commit loop: full suite minus the VM-cycling tests, ~19 s
