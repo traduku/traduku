@@ -68,6 +68,29 @@ fi
 mkdir -p "$TARGET"
 mountpoint -q "$TARGET" || mount "$LOOP2" "$TARGET"
 
+# The linux package used to own /etc/mkinitcpio.d/linux.preset; it no longer
+# ships one, so 90-mkinitcpio-install.hook finds no preset, exits non-zero and
+# pacman rolls the whole 627-package transaction back. The 'grub' phase feeds
+# the same preset to `mkinitcpio -p linux`, and QEMU boots the initramfs it
+# writes by name, so these paths are the grid's boot contract. Written on every
+# entry (not inside the install phase) so a resumed build has it too.
+#
+# The preset is sourced by mkinitcpio, so kver is computed from the installed
+# module dir: a preset named 'linux' carries no flavour for mkinitcpio to
+# derive a version from, and it then skips both images with 'No kernel version
+# specified'. Computed, not baked: the kernel version moves with every pacman
+# run and this image must build on a mirror that is a week newer tomorrow.
+mkdir -p "$TARGET/etc/mkinitcpio.d"
+cat > "$TARGET/etc/mkinitcpio.d/linux.preset" <<'PRESET'
+PRESETS=('default' 'fallback')
+kver=$(ls -1 /usr/lib/modules 2>/dev/null | tail -1)
+default_kver="$kver"
+fallback_kver="$kver"
+default_image="/boot/initramfs-linux.img"
+fallback_image="/boot/initramfs-linux-fallback.img"
+fallback_options="-S autodetect"
+PRESET
+
 if ! has_phase install; then
   BOOT=$(ls -d "$WORK/bootstrap"/*/ | head -1); BOOT=${BOOT%/}
   for d in dev proc sys; do mount --bind "/$d" "$BOOT/$d" 2>/dev/null || true; done
@@ -148,6 +171,11 @@ NET
     export LC_ALL=C
     pacman-key --init >/dev/null
     pacman-key --populate archlinux >/dev/null
+    # pacman-key starts gpg-agent as a daemon rooted in this chroot (ppid 1),
+    # and it outlives the phase: its cwd/root pin $TARGET, so the qcow2 step
+    # cannot unmount it. No quote characters in this block: it is the body of
+    # a single-quoted sh -c. Kill the agent before leaving the chroot.
+    gpgconf --kill all >/dev/null 2>&1 || true
     id vm >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash vm
     echo "vm:vm" | chpasswd
     echo "root:root" | chpasswd
@@ -177,7 +205,9 @@ fi
 
 # ---- 7. qcow2 --------------------------------------------------------------
 log "converting to qcow2"
-umount "$TARGET"
+# -R: the grub phase bind-mounted /dev and /proc under $TARGET, so a plain
+# umount reports 'target is busy' and the script dies one step from the image.
+umount -R "$TARGET"
 losetup -d "$LOOP2"
 losetup -d "$LOOP"
 qemu-img convert -f raw -O qcow2 "$DISK" "$IMG"
