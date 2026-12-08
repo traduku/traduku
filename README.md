@@ -10,7 +10,7 @@ Select text, press **Ctrl+C+C** — get a translation in a pop-up window and the
 - confidential and unlimited (when using a local AI)
 - runs on **Linux** (Arch/Debian/Ubuntu, X11/Wayland, KDE/GNOME) and **Windows**.
 - Call translation with `Ctrl+C+C` (or `Ctrl+C` twice) - one gesture on every desktop.
-- Two-panes window that streams and re-translates as you edit.
+- Two-panes window that pops up above your windows, streams and re-translates as you edit.
 - Long texts are split into chunks by paragraphs and translated in parallel.
 - Sound notifications for start / finish / failure
 - Many destination languages, the default destination == your locale.

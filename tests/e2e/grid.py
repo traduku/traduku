@@ -457,6 +457,9 @@ class Grid:
           test used to find the first test's window. pkill/pgrep -f also match
           this ssh shell's own argv (it contains the pattern), so our pid is
           excluded - the trap mock-openai.py documents.
+        * the child traps INT: the injected gesture is literally Ctrl+C, a
+          focused terminal forwards its SIGINT to `sleep`, and xterm quit -
+          the window died under test_10's stacking assert (measured, arch-kde).
 
         Output goes to a log, not /dev/null: an unredirected background process
         holds the ssh channel open, and a harness that throws output away cannot
@@ -464,9 +467,10 @@ class Grid:
         """
         title = self.FOCUS_TITLE
         rc, out = self.ses(
-            'for p in $(pgrep -f "xterm -e sleep 300" 2>/dev/null; true); do '
+            f'for p in $(pgrep -f "xterm -title {title}" 2>/dev/null; true); do '
             '[ "$p" != "$$" ] && kill "$p" 2>/dev/null; done; '
-            f"setsid xterm -title {title} -e sleep 300 >/tmp/{title}.log 2>&1 & "
+            f"setsid xterm -title {title} -e sh -c 'trap \"\" INT; sleep 300' "
+            f">/tmp/{title}.log 2>&1 & "
             f"end=$((SECONDS + {int(wait)})); id=; "
             "while [ $SECONDS -lt $end ]; do "
             f"id=$(xdotool search --name {title} 2>/dev/null | head -1); "
@@ -519,7 +523,7 @@ for (const w of workspace.windowList()) {{
   try {{
     var cap = (w.caption || "").replace(/\\n/g, " ");
     s += "[" + cap + " " + w.width + "x" + w.height + " @" + w.x + "," + w.y
-       + " min=" + w.minimized + " act=" + w.active + "] ";
+       + " min=" + w.minimized + " act=" + w.active + " abv=" + w.keepAbove + "] ";
   }} catch (e) {{ s += "[shell] "; }}
 }}
 print(s);

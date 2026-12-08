@@ -67,10 +67,9 @@ TranslatorWindow::TranslatorWindow(QWidget *parent)
     : QWidget(parent)
 {
     setWindowTitle(QStringLiteral("Traduku"));
-    // raise()/activateWindow() from an unfocused client is compositor policy
-    // on Wayland and WM-dependent on X11; this hint is the one ask every
-    // platform honours. On GNOME/Wayland the compositor still has the last
-    // say (issue #6's limit).
+    // shortcut: Qt delivers this hint on X11/Windows only - Wayland has no
+    // keep-above protocol, there the raise-on-map is the best available;
+    // upgrade when a compositor stacking API exists (issue #6).
     setWindowFlag(Qt::WindowStaysOnTopHint);
     // The size is a question about the screen, asked per show (see
     // fitToScreen): a window built once at startup would carry whatever the
